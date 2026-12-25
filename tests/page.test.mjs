@@ -19,7 +19,7 @@ function page(now = "2026-12-24T18:00:00", store = {}) {
   const at = {}, root = new Node_(), byId = (id) => (at[id] ??= new Node_());
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [now])); } }
   const c = vm.createContext({ Intl, Date: Clock, document: { getElementById: byId, createElement: () => new Node_(), createElementNS: () => new Node_(), documentElement: root, querySelector: byId, addEventListener() {} }, cancelAnimationFrame() {}, setTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
-  for (const f of ["base", "top", "spend", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
+  for (const f of ["base", "top", "spend", "list", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
   return { run: (code, v) => { c.v = v; return vm.runInContext(code, c); }, see: byId, root };
 }
 
@@ -224,6 +224,31 @@ test("the kept copy opens when the server fails, and never hides a new page or a
   assert.equal(kept, "old");
   assert.equal((await open(() => real(200))).body, "new");
   assert.equal(kept, "new");
+});
+
+test("the shopping list shows a change at once, takes back one that fails, and the newest change wins", async () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const item = (id, name, cents, done = false, at = 1) => ({ id, name, cents, done, at });
+  const b = { week: { left_cents: 10000 }, spending: { through: "2026-12-20", periods: [{ from: "2026-12-18", to: "2026-12-24", everyday_cents: 4000 }] } };
+  run("globalThis.budgetPeekHosted = () => {}; globalThis.crypto = { randomUUID: () => `id-${Math.random()}` }; S.view = v; keepFocus = () => () => {}; shopping(v.budget)", { budget: b, list: [item("a", "Soap", 500), item("b", "Rice", null)] });
+  assert.equal(see("list-add").hidden, true, "the web copy without a way to send only shows it");
+  run("globalThis.sent = []; globalThis.budgetPeekSend = { send: async (x) => { if (globalThis.fail) throw new Error('There is no connection. Nothing was changed.'); sent.push(x); } }; shopping(v)", b);
+  assert.equal(see("list-add").hidden, false);
+  assert.equal(see("list-count").textContent, "2 to buy");
+  assert.equal(see("list-sum").textContent, "$5 for 1 of 2. It would leave $55 this week.");
+  const going = run("change([{ ...listed()[0], done: true }], '')");
+  assert.equal(see("list-count").textContent, "1 to buy", "before it was sent");
+  assert.equal(await going, true);
+  assert.deepEqual(JSON.parse(run("JSON.stringify(sent.map((x) => x.items))")), [[{ id: "a", name: "Soap", cents: 500, done: true, gone: false }]]);
+  run("globalThis.fail = true");
+  assert.equal(await run("change([{ ...listed()[1], gone: true }], '')"), false);
+  assert.match(see("list").textContent, /Rice/);
+  assert.match(see("list-said").textContent, /no connection/);
+  // The computer has a newer one of the same item, and an older change does not cover it.
+  run("S.view.list = v; shopping(S.view.budget)", [item("a", "Soap", 7000, false, Date.now() + 1e12), item("b", "Rice", null)]);
+  assert.equal(see("list-sum").textContent, "$70 for 1 of 2. That is $10 more than what is left this week.");
+  run("shopping(v)", { ...b, week: { left_cents: 3000 } });
+  assert.equal(see("list-sum").textContent, "$70 for 1 of 2. Nothing is left this week.", "the week was over before the list");
 });
 
 test("a change sent or taken back while the waiting list loads counts once", async () => {

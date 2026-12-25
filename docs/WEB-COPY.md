@@ -39,6 +39,9 @@ it, so the numbers follow with the next update. Until then the purchase says whe
    token and account as the upload.
 
 Only a signed-in person can leave a change, and only through the page itself. A change that waits 30 days is dropped.
+The shopping list uses the same way: with it on, items can be added, checked off and removed on the phone, and the phone
+shows them at once. Checking something off is never counted as spending.
+
 `peek sorting off --phone` and an upload take it off the page; removing the binding closes it at the Worker.
 
 ## Sign in with a passkey

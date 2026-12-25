@@ -12,6 +12,7 @@
 <script src="/base.js" defer></script>
 <script src="/top.js" defer></script>
 <script src="/spend.js" defer></script>
+<script src="/list.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -126,6 +127,19 @@
       </section>
       </div>
     </div>
+
+    <section id="list-card" class="card" aria-labelledby="list-h" hidden>
+      <div class="card-top"><h2 id="list-h">Shopping list</h2><span id="list-count" class="tag"></span></div>
+      <form id="list-add" class="list-add">
+        <input id="list-name" aria-label="Item to buy" placeholder="Add an item" autocomplete="off" maxlength="80" enterkeyhint="done">
+        <input id="list-price" aria-label="Its price, optional" placeholder="$" inputmode="decimal" autocomplete="off">
+        <button>Add</button>
+      </form>
+      <ul id="list" class="rows list"></ul>
+      <p id="list-sum" class="small"></p>
+      <button type="button" id="list-clear" class="quiet" hidden>Remove checked items</button>
+      <p id="list-said" class="small" role="status"></p>
+    </section>
 
     <section id="recap" class="card" aria-labelledby="recap-h" hidden>
       <div class="card-top"><h2 id="recap-h"></h2><button type="button" id="recap-done" class="quiet">Done</button></div>

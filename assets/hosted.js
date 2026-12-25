@@ -144,7 +144,7 @@ function sender(raw, salt) {
         } catch (_) { /* Made with another key. */ }
       }
       const back = new Set(all.map((x) => x.undo));
-      return all.filter((x) => x.move && !back.has(x.id)).sort((a, b) => a.at - b.at);
+      return all.filter((x) => (x.move || x.items) && !back.has(x.id)).sort((a, b) => a.at - b.at);
     },
   };
 }
@@ -264,11 +264,11 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       form.remove();
       $("close").hidden = false;
       // Without a connection there is nowhere to leave a change.
-      if (!live) v.sorts = null;
-      if (v.sorts) globalThis.budgetPeekSend = sender(raw, JSON.parse(text).salt);
+      if (!live) v.sorts = v.phone = null;
+      if (v.sorts || v.phone) globalThis.budgetPeekSend = sender(raw, JSON.parse(text).salt);
       draw(v);
       const at = new Date(v.sealed_at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-      $("foot").textContent = `${v.sorts ? "" : "Read-only. "}Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
+      $("foot").textContent = `${v.sorts || v.phone ? "" : "Read-only. "}Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
       if (stays) $("more").prepend(drop);
       if (stays && live) offline.keep(text);
       if (stays && live) $("more").prepend(passkey());

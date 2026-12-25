@@ -65,7 +65,7 @@ test("a good sign-in gets the page and the sealed budget, with the strict header
   // Every script the page asks for, and every file kept for opening offline, is served.
   const html = await (await ask("/", { jwt })).text(), sw = await (await ask("/sw.js", { jwt })).text();
   const asked = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), keeps = JSON.parse(/const FILES = (\[.*\]);/.exec(sw)[1]);
-  assert.equal(asked.length, 5);
+  assert.equal(asked.length, 6);
   for (const p of [...asked, ...keeps]) assert.equal((await ask(p, { jwt })).status, 200, p);
   for (const p of asked) assert.ok(keeps.includes(p), p);
   assert.equal((await ask("/toString", { jwt })).status, 404);
@@ -106,7 +106,7 @@ test("the browser code opens what the program sealed, and only with the key", as
 });
 
 test("the uploaded files hold no key and no numbers", () => {
-  const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
+  const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/list.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
   assert.ok(!all.includes(key) && !all.includes("weekly_pay_cents\":"));
 });
 
@@ -200,9 +200,14 @@ test("a change made on the phone reaches the budget, and one taken back does not
   const wrong = await phone.send({ move: to(b) });
   assert.equal((await phone.waiting()).length, 2);
   await phone.send({ undo: wrong.id });
-  assert.deepEqual([...(await phone.waiting())].map((x) => x.move.name), [a.name]);
+  assert.deepEqual([...(await phone.waiting())].filter((x) => x.move).map((x) => x.move.name), [a.name]);
+  // The shopping list goes the same way: added on the phone, then checked off there.
+  const soap = { id: "item-0001", name: "Quill soap", cents: 450, done: false, gone: false };
+  await phone.send({ items: [soap] });
+  await phone.send({ at: Date.now() + 5, items: [{ ...soap, done: true }] });
+  assert.equal((await phone.waiting()).filter((x) => x.items).length, 2);
   const stored = [...MOVES.m.values()].join("");
-  for (const word of [a.name, other(a), String(a.cents)]) assert.ok(!stored.includes(word), "Cloudflare holds nothing readable");
+  for (const word of [soap.name, a.name, other(a), String(a.cents)]) assert.ok(!stored.includes(word), "Cloudflare holds nothing readable");
   // The computer collects them from a stand-in for Cloudflare's API.
   const real = globalThis.fetch, asked = [];
   let fail = false;
@@ -216,11 +221,11 @@ test("a change made on the phone reaches the budget, and one taken back does not
   const said = [], go = () => collect({ token: "tok", account: "acc", namespace: "ns", apply: (texts) => { const f = join(home, "in.json"); writeFileSync(f, JSON.stringify(texts)); said.push(run("moves", f)); } });
   try {
     await assert.rejects(collect({ token: "tok", account: "acc", namespace: "ns", apply: () => { throw new Error("peek stopped"); } }), /peek stopped/);
-    assert.equal(MOVES.m.size, 3, "kept when peek could not take them");
+    assert.equal(MOVES.m.size, 5, "kept when peek could not take them");
     fail = true;
     await assert.rejects(go(), /answered 500/);
     fail = false;
-    assert.equal(await go(), 3, "handed over again");
+    assert.equal(await go(), 5, "handed over again");
     assert.equal(await go(), 0);
   } finally { globalThis.fetch = real; }
   assert.equal(MOVES.m.size, 0);
@@ -228,6 +233,8 @@ test("a change made on the phone reaches the budget, and one taken back does not
   assert.match(said[0], new RegExp(`goes in ${other(a)}`));
   assert.match(said[1], /No changes/);
   v = await open();
+  assert.deepEqual([...v.list].map((x) => [x.name, x.cents, x.done]), [["Quill soap", 450, true]]);
+  assert.match(run("list"), /\[x\] Quill soap/);
   const now = (x) => month(v).find((y) => y.date === x.date && y.name === x.name && y.cents === x.cents).category;
   assert.deepEqual([now(a), now(b)], [to(a).category, b.category]);
   run("sorting", "off", "--phone");

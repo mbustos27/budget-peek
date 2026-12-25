@@ -77,6 +77,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek try 60` | what a purchase would leave |
 | `peek alerts on` | a phone notification, with no amounts, the day before a bill and when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
+| `peek list add "Dish soap" --price 4.49` | put something on the shopping list; `check`, `price`, `remove` and `clear` change it, `peek list` prints it |
 | `peek backup FOLDER` | copy the budget into a new dated folder, on another drive for example |
 | `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 

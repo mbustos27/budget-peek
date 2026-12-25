@@ -79,7 +79,14 @@ pub fn undo(dir: &Path) -> Result<(), String> {
 
 /// What a backup holds: everything made by hand or read from a bank. The web copy's key, the phone's address and
 /// any service sign-in stay out, because the budget itself is readable in a backup.
-const KEEP: [&str; 5] = ["budget.json", "spending.json", "owed.json", "sorting.json", "phone-sorting.json"];
+const KEEP: [&str; 6] = [
+    "budget.json",
+    "shopping.json",
+    "spending.json",
+    "owed.json",
+    "sorting.json",
+    "phone-sorting.json",
+];
 
 /// Copies the budget into a new dated folder in `to` and reads it back. None when the newest copy there is the same.
 /// Nothing in `to` is ever changed or removed.

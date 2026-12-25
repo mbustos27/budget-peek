@@ -3,6 +3,7 @@
 mod autostart;
 mod bank;
 mod guess;
+mod list;
 mod model;
 mod moves;
 mod push;
@@ -31,6 +32,36 @@ struct Cli {
 }
 
 /// The page from the saved files.
+fn shopping(dir: &std::path::Path, to: Option<ListCmd>) -> Result<String, String> {
+    let all = list::load(dir)?;
+    let change = |what: &str, f: &dyn Fn(&mut list::Item)| {
+        let mut x = list::find(&all, what)?;
+        f(&mut x);
+        list::put(dir, vec![x], list::now())
+    };
+    match to {
+        None => {}
+        Some(ListCmd::Add { names, price }) => names.iter().try_for_each(|n| list::add(dir, n, price))?,
+        Some(ListCmd::Check { item }) => change(&item, &|x| x.done = true)?,
+        Some(ListCmd::Uncheck { item }) => change(&item, &|x| x.done = false)?,
+        Some(ListCmd::Price { item, price }) => change(&item, &|x| x.cents = Some(price).filter(|c| *c != 0))?,
+        Some(ListCmd::Remove { item }) => change(&item, &|x| x.gone = true)?,
+        Some(ListCmd::Clear) => {
+            let got = all.iter().filter(|x| x.done).cloned();
+            list::put(dir, got.map(|x| list::Item { gone: true, ..x }).collect(), list::now())?
+        }
+    }
+    let now = list::load(dir)?;
+    if now.is_empty() {
+        return Ok("The shopping list is empty.".into());
+    }
+    let rows = now.iter().enumerate().map(|(i, x)| {
+        let price = x.cents.map(|c| format!("  {}", money(c))).unwrap_or_default();
+        format!("{:>3}. [{}] {}{price}", i + 1, if x.done { "x" } else { " " }, x.name)
+    });
+    Ok(rows.collect::<Vec<_>>().join("\n"))
+}
+
 fn page(dir: &std::path::Path, b: &model::Budget, today: chrono::NaiveDate) -> Result<model::View, String> {
     Ok(model::View {
         owed_cents: store::owed(dir)?,
@@ -90,6 +121,11 @@ enum Cmd {
     Owed {
         #[arg(value_parser = parse_money)]
         amount: i64,
+    },
+    /// Print the shopping list, or change it.
+    List {
+        #[command(subcommand)]
+        to: Option<ListCmd>,
     },
     /// Let a tap on a purchase in the window move it to another category. Off until turned on.
     Sorting {
@@ -203,6 +239,35 @@ fn parse_due(s: &str) -> Result<DueArg, String> {
     s.parse()
         .map(|d| DueArg(Some(d)))
         .map_err(|_| "use a date like 2027-03-08, or none".to_string())
+}
+
+#[derive(Subcommand)]
+enum ListCmd {
+    /// Put things on the list. A price goes on each of them.
+    Add {
+        #[arg(required = true)]
+        names: Vec<String>,
+        #[arg(long, value_parser = parse_money)]
+        price: Option<i64>,
+    },
+    /// Check an item off, by its number or name. It does not count as spending.
+    Check {
+        item: String,
+    },
+    Uncheck {
+        item: String,
+    },
+    /// Set what an item costs. 0 takes the price off.
+    Price {
+        item: String,
+        #[arg(value_parser = parse_money)]
+        price: i64,
+    },
+    Remove {
+        item: String,
+    },
+    /// Remove every checked item.
+    Clear,
 }
 
 #[derive(Subcommand)]
@@ -1025,7 +1090,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
             std::fs::create_dir_all(out.join("files")).map_err(fail)?;
             let s = spend::load(&dir)?;
             let sorts = (moves::enabled(&dir) && s.through.is_some()).then(|| sort::categories(&s, &b.covered()));
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "budget": page(&dir, &b, today)? });
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list::load(&dir)?, "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;
@@ -1040,6 +1105,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
             store::set_owed(&dir, amount)?;
             println!("Owed to you: {}", money(amount));
         }
+        Cmd::List { to } => println!("{}", shopping(&dir, to)?),
         Cmd::Sorting { to, phone: false } => {
             sort::enable(&dir, to == "on")?;
             println!("Sorting from the window is {to}.");

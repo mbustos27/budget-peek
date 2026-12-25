@@ -3,7 +3,7 @@
 //! Each change has an id and is used once, so an old one that is handed over again does nothing.
 
 use crate::spend::Rule;
-use crate::{seal, sort, spend, store};
+use crate::{list, seal, sort, spend, store};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -20,6 +20,9 @@ struct Sent {
     at: i64,
     #[serde(default, rename = "move")]
     to: Option<sort::Move>,
+    /// Items on the shopping list, the way they are now.
+    #[serde(default)]
+    items: Option<Vec<list::Item>>,
     /// The id of a change to take back.
     #[serde(default)]
     undo: Option<String>,
@@ -83,6 +86,15 @@ pub fn apply(dir: &Path, file: &Path) -> Result<Vec<String>, String> {
         done.ids.drain(..extra);
         store::write_json(&p, &done)?;
         let dropped = never.contains(&x.id) || x.undo.as_ref().is_some_and(|u| never.contains(u));
+        if let Some(items) = x.items {
+            // The list has its own rules, so what can be taken back stays the same.
+            let n = items.len();
+            said.push(match list::put(dir, items, x.at) {
+                Ok(()) => format!("Shopping list: {n} changed."),
+                Err(e) => format!("Not changed: {e}"),
+            });
+            continue;
+        }
         let made = match (&x.to, &x.undo) {
             _ if dropped => continue,
             (Some(m), None) => {
@@ -161,6 +173,14 @@ mod tests {
         assert_eq!(cats(), ["Coffee", "Shopping"]);
         assert!(go(&[c]).unwrap().is_empty(), "handed over again");
         assert_eq!(cats(), ["Coffee", "Shopping"]);
+        // The list travels the same way, and does not get in the way of an undo.
+        let soap = |id: &str, at: i64, done: bool| json!({ "id": id, "at": at, "items": [{ "id": "item-0001", "name": "Soap", "cents": null, "done": done, "gone": false }] });
+        assert_eq!(
+            go(&[soap("n", 6, true), soap("m", 5, false)]).unwrap(),
+            ["Shopping list: 1 changed."; 2]
+        );
+        assert!(go(&[soap("m", 5, false)]).unwrap().is_empty(), "handed over again");
+        assert!(list::load(&dir).unwrap()[0].done);
         // Taken back before this computer saw it.
         assert!(go(&[cafe("e", 5, "Shopping"), json!({ "id": "f", "at": 6, "undo": "e" })])
             .unwrap()

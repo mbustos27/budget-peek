@@ -125,7 +125,7 @@ function updated(v) {
   if (!v.build) return false;
   const old = S.build && S.build !== v.build;
   if (!old) S.build = v.build;
-  return !!old && !$("price").value && !$("find").value && !$("settings").open;
+  return !!old && !$("price").value && !$("find").value && !$("list-name").value && !$("settings").open;
 }
 
 function draw(v) {
@@ -156,11 +156,16 @@ function draw(v) {
   S.shown = now;
   paint(b);
   back();
-  if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => { if (S.view === v && joined(all) && !S.sorting) repaint(); }).catch(() => {});
+  if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => {
+    if (S.view !== v) return;
+    const lists = all.filter((x) => x.items && !S.lists.some((l) => l.id === x.id));
+    if (lists.length) { S.lists.push(...lists); S.lists.sort((a, b) => a.at - b.at); relist(); }
+    if (joined(all.filter((x) => x.move)) && !S.sorting) repaint();
+  }).catch(() => {});
 }
 
 function paint(b) {
-  hero(b); pot(b); payday(b); recap(b); balances(b); spending(b); month(b); soon(b);
+  hero(b); pot(b); payday(b); recap(b); balances(b); shopping(b); spending(b); month(b); soon(b);
 }
 
 /** The categories a tapped purchase can go to. Null where the page cannot change anything. */
@@ -255,6 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // A tap beside it closes it too.
   settings.addEventListener("click", (e) => { if (e.target === settings) settings.close(); });
   for (const k of ["theme", "size"]) $("pref-" + k).addEventListener("change", (e) => { localStorage.setItem("budget-peek." + k, e.target.value); applyPrefs(); });
+  listBox();
   priceBox(() => { if (S.view && S.view.budget) hero(S.view.budget); });
   const hide = (on) => {
     S.hide = on;

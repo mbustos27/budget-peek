@@ -5,7 +5,7 @@
 //! - the one thing it writes is which category a purchase is in, and only with this window's own Origin;
 //!   numbers change through the command line. The page places everything with textContent.
 
-use crate::{model, sort, spend, store};
+use crate::{list, model, sort, spend, store};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
@@ -14,10 +14,11 @@ pub const PORT: u16 = 8793;
 const MARKER: &str = "X-Budget-Peek";
 const INDEX: &str = include_str!("../assets/index.html");
 const CSS: &str = include_str!("../assets/app.css");
-pub const SCRIPTS: [(&str, &str); 4] = [
+pub const SCRIPTS: [(&str, &str); 5] = [
     ("/base.js", include_str!("../assets/base.js")),
     ("/top.js", include_str!("../assets/top.js")),
     ("/spend.js", include_str!("../assets/spend.js")),
+    ("/list.js", include_str!("../assets/list.js")),
     ("/app.js", include_str!("../assets/app.js")),
 ];
 /// Changes with the page's own files, so a page that stayed open through an update can load itself again.
@@ -67,6 +68,14 @@ pub struct App {
     pub dir: PathBuf,
 }
 
+/// One change of the shopping list.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Listed {
+    at: i64,
+    items: Vec<list::Item>,
+}
+
 impl App {
     fn own(&self, value: &str, prefix: &str) -> bool {
         let p = self.port;
@@ -76,6 +85,10 @@ impl App {
     }
 
     fn sort(&self, path: &str, body: &str) -> Result<(), String> {
+        if path == "/api/list" {
+            let c: Listed = serde_json::from_str(body).map_err(|_| "The window sent something this version cannot read.".to_string())?;
+            return list::put(&self.dir, c.items, c.at);
+        }
         if !sort::enabled(&self.dir) {
             return Err("Sorting from this window is off. `peek sorting on` turns it on.".into());
         }
@@ -102,7 +115,7 @@ impl App {
         match (r.method, path) {
             ("GET", "/") => return reply(200, "text/html; charset=utf-8", INDEX),
             ("GET", "/app.css") => return reply(200, "text/css; charset=utf-8", CSS),
-            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort") => {}
+            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort" | "/api/list") => {}
             ("GET" | "POST", _) => return reply(404, "text/plain; charset=utf-8", "Not found."),
             _ => return reply(405, "text/plain; charset=utf-8", "Method not allowed."),
         }
@@ -112,7 +125,7 @@ impl App {
                 json!({ "error": "Refused: API requests are answered only for this window's own page." }),
             );
         }
-        if path.ends_with("sort") {
+        if path.ends_with("sort") || path == "/api/list" {
             // A browser always sends Origin with a POST; without one the caller is not this window.
             if r.origin.is_none() {
                 return api(403, json!({ "error": "Refused: changes come only from this window's own page." }));
@@ -128,8 +141,8 @@ impl App {
                 ..api(200, json!({ "closed": true }))
             };
         }
-        match store::load(&self.dir).and_then(|b| Ok((b, spend::load(&self.dir)?, store::owed(&self.dir)?))) {
-            Ok((b, s, owed)) => {
+        match store::load(&self.dir).and_then(|b| Ok((b, spend::load(&self.dir)?, store::owed(&self.dir)?, list::load(&self.dir)?))) {
+            Ok((b, s, owed, list)) => {
                 let today = chrono::Local::now().date_naive();
                 // Nothing saved yet: a made-up budget to look around in. It is not written anywhere.
                 let sample = b.is_none() && s == spend::Spending::default();
@@ -150,7 +163,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "list": if sample { list::sample() } else { list }, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),
@@ -300,7 +313,7 @@ mod tests {
             404,
             "the numbers cannot be written"
         );
-        for path in ["/api/sort", "/api/unsort"] {
+        for path in ["/api/sort", "/api/unsort", "/api/list"] {
             assert_eq!(
                 a.route(&Req {
                     origin: None,

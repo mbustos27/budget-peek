@@ -2,7 +2,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const S = { shown: "", closed: false, period: "", open: new Set(), hide: false, price: 0, number: null, tracks: {}, since: null, step: () => {}, sorting: null, waiting: [], back: new Set() };
+const S = { shown: "", closed: false, period: "", open: new Set(), hide: false, price: 0, number: null, tracks: {}, since: null, step: () => {}, sorting: null, waiting: [], back: new Set(), lists: [] };
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
