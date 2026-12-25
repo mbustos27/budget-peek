@@ -300,10 +300,17 @@ test("the cheapest trip counts the gas for the whole loop, and one more stop onl
   const both = { a: [o("Near", 500), o("Far", 440)], b: [o("Near", 300), o("Far", 900)] };
   assert.match(show(9, both), /^Cheapest trip: Near\$8\.60.*Going to Near and Far saves \$0\.60 on prices and takes \$1\.20 more gas\./);
   assert.match(show(1, both), /^Cheapest trip: Near and Far\$7\.60 with \$0\.20 of gas/);
-  assert.match(show(3, { a: [o("Near", 500), o("Far", 1, { ships: true }), o("far", 100, { unconfirmed: true })], b: [o("Near", 300)] }), /^Cheapest trip: Near\$8\.20.*not confirmed at the store: Near and Far, \$4\.60 with gas, \$3\.60 less/);
+  assert.match(show(3, { a: [o("Near", 500), o("Far", 1, { ships: true }), o("far", 100, { unconfirmed: true })], b: [o("Near", 300)] }), /^Cheapest trip: Near\$8\.20.*not confirmed at the store: Near,  and Far, : \$4\.60 with gas, \$3\.60 less/);
   assert.match(show(3, p, [{ items: ["a", "b"], offers: [o("Near", 600)] }]), /^Cheapest trip: Near\$6\.20 with/, "a set is one price for both");
   assert.match(show(3, { a: p.a }), /Not counted, with no price at a store nearby: Rice\./);
   assert.equal(show(3, { a: [o("Elsewhere", 100)] }), "", "no store nearby has a price");
+  // A store that closed is left out, and comes back.
+  show(3, p);
+  const press = (what) => { const find = (n) => (typeof n === "string" ? null : n.onclick && n.textContent === what ? n : n.kids.map(find).find(Boolean)); find(see("trip")).onclick(); return see("trip").textContent; };
+  run("keepFocus = () => () => {}");
+  assert.match(press("Leave out"), /^Cheapest trip: Near\$8\.20.*Left out on this device: Far, \./);
+  assert.match(press("Leave out"), /^Left out on this device: Near, ; Far, \. Put back$/, "with none left there is still a way back");
+  assert.match(press("Put back"), /^Cheapest trip: Far/);
   run("S.view.trip = null; shopping(S.view.budget)");
   assert.equal(see("trip").hidden, true, "nothing is set");
 });

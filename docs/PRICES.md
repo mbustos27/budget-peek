@@ -51,3 +51,5 @@ stores that gets the list, with the gas for the shortest loop there and back. `p
 - Distances are the straight line times 1.3, so they are estimates. The first 5 miles count at 20 mph and the rest at 50.
 - `peek list trip --gas 4.15 --from "average of 8 stations nearby"` and `--mpg 31` change one number. Both can also be
   typed on the page, for that device. `peek list trip --off` removes the file.
+- **Leave out** takes a store that closed out of the trips on that device, and **Put back** brings it back. Check the stores
+  in your file first: maps keep closed ones for years.
