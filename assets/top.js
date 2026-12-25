@@ -1,0 +1,168 @@
+// budget-peek window: the top card, the price check, the recap and the pot.
+"use strict";
+
+/** This week's number, or null while the purchases do not reach into the week that is still running. */
+function thisWeek(b) {
+  const s = b.spending, p = s && s.periods[0];
+  if (!p || s.through < p.from || today() > p.to) return null;
+  return { start: b.week.left_cents, spent: p.everyday_cents, left: b.week.left_cents - p.everyday_cents };
+}
+
+/** Counts to the new number. The first one, and a hidden one, are just shown. */
+function roll(to) {
+  const from = S.number, show = (c) => { $("left").textContent = c < 0 ? F0.format(Math.ceil(-c / 100)) : floor(c); };
+  S.number = to;
+  cancelAnimationFrame(S.frame);
+  if (from === null || from === to || S.hide || !moving()) return show(to);
+  const t0 = performance.now();
+  const next = (t) => {
+    const x = Math.min(1, Math.max(0, (t - t0) / 450));
+    show(x === 1 ? to : from + (to - from) * (1 - (1 - x) ** 3));
+    if (x < 1) S.frame = requestAnimationFrame(next);
+  };
+  S.frame = requestAnimationFrame(next);
+}
+
+/** Where the week's money comes from. */
+function source(b, live) {
+  const w = b.week, z = b.season, c = live && w.paycheck;
+  const pay = !c ? (z ? `The usual ${exact(z.usual_cents)} check` : `Average pay of ${dollars(b.weekly_pay_cents)} a week`)
+    : z && c.cents > w.pay_cents - w.share_cents ? `The usual ${exact(z.usual_cents)} of the ${exact(c.cents)} paycheck from ${day(c.date)}`
+    : `The ${exact(c.cents)} paycheck from ${day(c.date)}`;
+  const pot = live ? w.topup_cents + w.share_cents : 0;
+  const bills = (live ? w.pay_cents - w.left_cents : b.weekly_pay_cents - b.left_week_cents);
+  return `${pay}${pot ? `, plus ${dollars(pot)} from the pot` : ""}, minus ${dollars(bills)} a week for bills.`;
+}
+
+function hero(b) {
+  const w = thisWeek(b), price = w ? S.price : 0;
+  const start = w ? w.start : b.left_week_cents, spent = (w ? w.spent : 0) + price;
+  const left = start - spent, over = !!w && left < 0;
+  $("hero-h").textContent = !w ? "Left each week" : `${over ? "Over" : "Left"} this week${price ? " with this" : ""}`;
+  $("left").classList.toggle("bad", over);
+  roll(left);
+  $("meter").hidden = !w;
+  if (w) {
+    $("meter").querySelector("i").style.setProperty("--h", start > 0 ? Math.min(1, Math.max(0, spent / start)) : 1);
+    $("meter-spent").textContent = `${exact(spent)} ${price ? "with this" : "spent"}`;
+    $("meter-of").textContent = `of ${floor(start)}`;
+  }
+  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.` : "");
+  $("try").hidden = !w;
+  $("try-clear").hidden = !$("price").value;
+  if (w) $("try-out").textContent = tryText(b, w);
+}
+
+/** What the typed price does to the week, and to the pot when the week does not cover it. */
+function tryText(b, w) {
+  if (S.price === null) return "Type a price, such as 24.99.";
+  if (!S.price) return "";
+  const over = Math.max(0, S.price - w.left) - Math.max(0, -w.left), z = b.season;
+  const now = `Without it: ${w.left < 0 ? `${exact(-w.left)} over` : `${floor(w.left)} left`}.`;
+  if (!over || !z) return now;
+  const pot = Math.max(0, z.pot_cents - over);
+  return `${now} ${z.pot_cents ? `The pot goes from ${floor(z.pot_cents)} to ${floor(pot)}.` : "The pot is empty."}`;
+}
+
+/** "24.99", "$1,200" or "" to cents; null when it is not a price. */
+function price(text) {
+  const t = text.replace(/[$,\s]/g, "");
+  if (!t) return 0;
+  return /^\d{0,7}(\.\d{0,2})?$/.test(t) && /\d/.test(t) ? Math.round(Number(t) * 100) : null;
+}
+
+/** The sun is high in the peak, and sinks as the pot runs down. Without season mode it stays where it is. */
+function sky(b) {
+  const z = b.season, sun = document.querySelector("#out .sun");
+  const level = !z ? null : z.peak_since ? 1 : z.high_cents > 0 ? z.pot_cents / z.high_cents : 0;
+  sun.style.setProperty("--sun", level === null ? "0px" : `${Math.round(64 - 78 * level)}px`);
+  // The coin falls for a check that put money in the pot, once. Without season mode it is only the entrance.
+  const add = z && z.added && z.added.date;
+  if (z ? add && kept("coin") !== add : !S.shown) {
+    const pig = $("out");
+    pig.classList.remove("coin-now");
+    void pig.offsetWidth;
+    pig.classList.add("coin-now");
+    if (add) kept("coin", add);
+  }
+}
+
+function pot(b) {
+  const z = b.season, line = $("pot-line");
+  // An empty pot is one line in the plan, not a card.
+  $("pot").hidden = !z || (!z.pot_cents && !z.peak_since);
+  $("pot-empty").hidden = !z || !$("pot").hidden;
+  line.hidden = $("pot").hidden;
+  if (!z) return;
+  $("pot-empty").textContent = `The pot is empty. A paycheck above ${exact(z.usual_cents)} adds to it.`;
+  const share = b.week ? b.week.share_cents : 0;
+  if (!line.hidden) {
+    line.replaceChildren(...(z.peak_since
+      ? [el("b", { text: `Peak since ${day(z.peak_since)}: ` }), `${floor(z.pot_cents)} extra is in the pot. Weeks stay on the usual check.`]
+      : share ? [el("b", { text: `${dollars(share)} of this is from the pot. ` }), `${floor(z.pot_cents)} is left in it.`]
+      : [el("b", { text: "The pot: " }), `${floor(z.pot_cents)}, none of it in this week's number.`]));
+  }
+  const to = day(z.spread_to);
+  $("pot-week").textContent = z.weekly_cents ? `${dollars(z.weekly_cents)} a week` : z.pot_cents ? "Nothing a week yet" : "Empty";
+  $("pot-sub").textContent = z.weekly_cents ? (z.peak_since ? `What it would add through ${to} if the peak ended now.` : `What it can add through ${to}.`)
+    : z.pot_cents ? "It fills the first rows below before it adds to the weeks." : `A paycheck above ${exact(z.usual_cents)} adds to it.`;
+  const row = (name, cents, of) => el("li", {}, el("span", {}, name, " ", of > cents ? el("span", { class: "tag", text: `of ${dollars(of)}` }) : null), el("b", { class: "num", text: dollars(cents) }),
+    of ? el("span", { class: "track", "aria-hidden": "true" }, el("i", { vars: { "--h": Math.min(1, cents / of) } })) : null);
+  $("pot-rows").hidden = !z.pot_cents;
+  $("pot-rows").replaceChildren(row("A month of bills", z.bills_cents, b.monthly_total_cents),
+    ...(b.payoff && b.payoff.balance_cents > 0 ? [row(`The rest of ${z.card_name}`, z.card_cents, b.payoff.balance_cents)] : []),
+    row(`The weeks through ${to}`, z.spread_cents, 0));
+  $("pot-foot").textContent = `${z.added ? `The ${day(z.added.date)} paycheck added ${exact(z.added.cents)}. ` : ""}Smaller paychecks and weeks that go over come out of the pot. It is a sum on this page; no money moves.`;
+}
+
+/** One card when a new week starts, as soon as all of last week's purchases are in, until it is put away. */
+function recap(b) {
+  const s = b.spending, w = thisWeek(b), p = s && s.periods[1];
+  const show = !!w && s.through >= p.to && p.purchases.length > 0 && kept("recap") !== s.periods[0].from;
+  $("recap").hidden = !show;
+  if (!show) return;
+  $("recap-h").textContent = `${new Date(s.periods[0].from + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })} recap`;
+  const was = p.before, d = was ? p.everyday_cents - was.everyday_cents : 0;
+  const than = (x) => (x === 0 ? "the same as" : `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"} than`);
+  const rows = [["Last week", dollars(p.everyday_cents), was ? `${than(d)} before` : ""]];
+  if (was) {
+    const now = Object.fromEntries(p.categories.filter((c) => !c.covered).map((c) => [c.name, c.cents]));
+    const bills = new Set(b.lines.map((l) => (l.category || "").toLowerCase()));
+    const all = new Set([...Object.keys(now), ...Object.keys(was.categories).filter((n) => !bills.has(n.toLowerCase()))]);
+    const [name, x] = [...all].map((n) => [n, (now[n] || 0) - (was.categories[n] || 0)]).sort((a, z) => Math.abs(z[1]) - Math.abs(a[1]))[0] || [];
+    if (x) rows.push(["Biggest change", name, `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"}`]);
+  }
+  rows.push(["This week", floor(b.week.left_cents), "to start with"]);
+  $("recap-rows").replaceChildren(...rows.map(([k, v, tag]) => el("div", {}, el("dt", { text: k }), el("dd", {}, el("b", { text: v }), tag ? el("span", { class: "tag", text: tag }) : null))));
+  $("recap-done").onclick = () => { kept("recap", s.periods[0].from); $("recap").hidden = true; $("main").focus({ preventScroll: true }); };
+}
+
+/** Typing changes the numbers; Clear or Escape puts them back. */
+function priceBox(redraw) {
+  const box = $("price"), read = () => { S.price = price(box.value); redraw(); };
+  const clear = () => { box.value = ""; read(); box.focus(); };
+  box.addEventListener("input", read);
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") clear(); });
+  $("try-clear").addEventListener("click", clear);
+}
+
+/** The first cash balance, minus the bills that come out before the next paycheck. */
+function payday(b) {
+  const p = b.payday, box = $("payday");
+  box.hidden = !p;
+  if (!p) return;
+  const check = `${day(p.date)} paycheck`, have = `${exact(p.balance_cents)} in ${p.balance_name}`;
+  if (today() >= p.date) return void box.replaceChildren(el("b", { text: `${check}: ` }), `not in the bank data yet. ${have} on ${day(p.read)}.`);
+  const bills = p.bills.map((x) => `${x.line} ${exact(x.cents)}`);
+  const sum = !bills.length ? `${have}, no dated bills before it.`
+    : `${have}, minus ${names(bills)}, ${p.left_cents < 0 ? `is ${exact(-p.left_cents)} short` : `leaves ${exact(p.left_cents)}`}.`;
+  box.replaceChildren(el("b", { text: `Until the ${check}: ` }), sum,
+    p.undated.length ? el("span", { class: "tag line", text: `Also coming, no date set: ${names(p.undated.map((x) => `${x.line} ${exact(x.cents)}`))}.` }) : "");
+  box.classList.toggle("short", p.left_cents < 0);
+}
+
+function balances(b) {
+  $("balances").replaceChildren(...b.balances.map((x) =>
+    el("div", {}, el("dt", {}, `${x.name} `, x.as_of || b.balances_as_of ? el("span", { class: "tag", text: day(x.as_of || b.balances_as_of) }) : ""), el("dd", { text: exact(x.cents) + (x.kind === "card" ? " owed" : "") }))));
+  $("bal-date").textContent = b.balances.length ? "" : "No balances yet.";
+}

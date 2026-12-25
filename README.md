@@ -1,0 +1,122 @@
+# budget-peek
+
+[![checks](../../actions/workflows/checks.yml/badge.svg)](../../actions/workflows/checks.yml)
+
+**What is left this week, on one page, on your own computer.** What was spent and on what, how that compares with the week
+or month before, and which bills come out before the next paycheck.
+
+![The page on a computer: 429 dollars left this week beside a piggy bank at sunset, balances, a recap of last week, and a bar for each week](docs/desktop-dark.png)
+
+<table><tr>
+<td width="23%"><img src="docs/phone.png" alt="The same page at phone width"></td>
+<td width="23%"><img src="docs/phone-try.png" alt="Typing 60 into If I buy this changes the number to 369"></td>
+<td><img src="docs/desktop-light.png" alt="The page in its light theme"></td>
+</tr></table>
+
+*Every number in these pictures is made up.*
+
+## What it does
+
+- **If I buy this.** Type a price and see the week's number before spending it.
+- **A recap each week.** Last week's total, the biggest change, and the new week's amount, on one card.
+- **Uneven pay.** Weeks plan on the usual check, and the extra from busy months goes into [a pot](#pay-that-changes-with-the-season).
+- **Spending by week, day and category.** Tap a bar for its purchases, or swipe between weeks on a phone.
+- **Hide amounts.** One tap covers every amount when someone is nearby.
+
+## Why this one
+
+- **Private.** One small program, no account. The page is served only to the computer it runs on.
+- **Free to fill.** It reads the files your bank lets you download: Chase, Bank of America, Wells Fargo, Capital One,
+  Discover, and OFX, QFX or QBO from any bank.
+- **Read-only.** The page changes nothing. The `peek` commands do, and `peek undo` takes the last budget change back.
+- **Easy to read.** Light and dark, three text sizes, keyboard and phone width, and no motion when your system asks for none.
+
+## Start
+
+With [Rust](https://rustup.rs) installed:
+
+```
+cargo install --locked --git https://github.com/mbustos27/budget-peek
+peek ui
+```
+
+That opens <http://127.0.0.1:8793> with made-up numbers to look around in. `peek pay set 700`, with your weekly pay, starts
+your own budget, and `peek autostart on` has the page ready whenever you sign in. The
+[local hosting guide](docs/LOCAL.md) has the rest.
+
+| Guide | |
+|---|---|
+| [Host it on your computer](docs/LOCAL.md) | install, your own numbers, start at sign-in, another computer |
+| [Get purchases in](docs/BANKS.md) | bank files for free, or SimpleFIN Bridge, a **paid** service, for automatic updates |
+| [A private web copy](docs/WEB-COPY.md) | optional: encrypted, behind a sign-in on your own Cloudflare account |
+
+## Commands
+
+| Command | |
+|---|---|
+| `peek ui` | open the page |
+| `peek autostart on` | start it when you sign in; `off` undoes it |
+| `peek show` | the same numbers as text |
+| `peek spend import FILE FILE ...` | load bank files |
+| `peek pay add 2027-01-08 700` | add a paycheck; `--weeks 2` when it covers two |
+| `peek line set phone --amount 45 --due 2027-03-08` | add or change a bill |
+| `peek balance set checking 640` | set a balance |
+| `peek try 60` | what a purchase would leave |
+| `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
+| `peek undo` | put the previous budget back |
+
+`peek help COMMAND` lists every option.
+
+## Pay that changes with the season
+
+For work that pays much more in part of the year:
+
+```
+peek season set --usual 780 --line 1100
+```
+
+- Every week then plans on the usual check. Anything above it goes into **the pot**, and a smaller check or a week that
+  goes over takes from it.
+- Two checks in a row above the line start the peak. One large check does not.
+- Outside the peak, what the pot holds beyond a month of bills and the card is spread over the weeks left in the year, or
+  through `--spread-to DATE`.
+- `peek pot` shows what it is for, and `peek pot set`, `add` and `take` change it. It is a sum on paper; no money moves.
+- `peek season off` turns it off.
+
+`peek try 60` prints what a purchase would leave, like "If I buy this" on the page.
+
+## Sorting purchases
+
+- `peek spend rule "TEXT" "CATEGORY" --as "Name"` sorts merchants. The longest matching text wins.
+- `peek spend rule "TEXT" Gifts --private` counts the money and never shows the merchant. It stays private until
+  the rule is set again with `--public`. With `--as "Other"` it shows that name instead of "Private".
+- `--from 2026-01-05 --to 2026-01-09` limits a rule to those days, and it then beats a rule without dates.
+- `peek line set phone --category Phone` marks a category as already paid for by a budget line.
+- `peek spend week-start fri` sets the first day of the week.
+
+This week runs on its own paycheck when pay is weekly (`peek pay add`), and on the average otherwise. A running
+week or month is compared with the same days of the one before. Categories that a budget line pays for count as
+bills and stay out of everyday spending.
+
+Words with four or more digits (card digits, phone numbers, references) are never shown.
+
+## Your data
+
+The data folder, `~/.budget-peek` unless `BUDGET_PEEK_HOME` says otherwise, holds everything personal: the budget, the
+purchases, the web copy's key and `simplefin.json`. None of it belongs in this repository, and `.gitignore` leaves those
+files out.
+
+## Checks
+
+Node 22 or newer is only for the optional tools and their tests.
+
+```
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo build --release && node --test tests/*.test.mjs
+```
+
+## Not affiliated
+
+This project is not affiliated with, or endorsed by, SimpleFIN, Cloudflare, Plaid, Teller or any bank named here. It
+shows numbers and gives no financial advice. [MIT license](LICENSE).

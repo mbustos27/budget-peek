@@ -1,0 +1,45 @@
+# A tag like v0.1.0 builds the program for each system and puts the files in a draft release.
+# Nothing is public until the draft is published by hand.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, file: budget-peek-windows.zip }
+          - { os: ubuntu-latest, file: budget-peek-linux.tar.gz }
+          - { os: macos-latest, file: budget-peek-mac.tar.gz }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - run: |
+          mkdir out && cp target/release/peek* LICENSE out/ && rm -f out/*.d out/*.pdb && cd out
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "../${{ matrix.file }}" .; else tar czf "../${{ matrix.file }}" .; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: |
+          sha256sum budget-peek-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes budget-peek-* SHA256SUMS.txt

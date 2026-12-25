@@ -1,0 +1,110 @@
+// node --test tests/hosted.test.mjs   (run `cargo build --release` first; PEEK_EXE names another build)
+// Seals a made-up budget with the real program, then checks the Worker and the browser decryption.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import vm from "node:vm";
+
+const exe = process.env.PEEK_EXE || join(import.meta.dirname, "../target/release/peek" + (process.platform === "win32" ? ".exe" : ""));
+const env = { TEAM_DOMAIN: "team.cloudflareaccess.com", POLICY_AUD: "app-1", ALLOWED_EMAILS: "me@example.com, partner@example.com" };
+const NOW = Math.floor(Date.now() / 1000);
+let dir, worker, sealed, key, pair, other, realFetch;
+
+const b64 = (x) => Buffer.from(typeof x === "string" ? x : JSON.stringify(x)).toString("base64url");
+const rsa = () => crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+async function token(change = {}, head = {}, signer = pair) {
+  const claims = { iss: "https://team.cloudflareaccess.com", aud: ["app-1"], exp: NOW + 600, nbf: NOW - 5, email: "Me@Example.com", ...change };
+  const body = `${b64({ alg: "RS256", kid: "k1", ...head })}.${b64(claims)}`;
+  return `${body}.${Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", signer.privateKey, Buffer.from(body))).toString("base64url")}`;
+}
+const ask = async (path, { jwt, method = "GET", headers = {}, e = env } = {}) =>
+  worker.default.fetch(new Request("https://peek.example" + path, { method, headers: { ...(jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {}), ...headers } }), { ...e, ASSETS: { fetch: async (u) => { try { return new Response(readFileSync(join(dir, "out/files", new URL(u).pathname))); } catch { return new Response("", { status: 404 }); } } } });
+
+before(async () => {
+  dir = mkdtempSync(join(tmpdir(), "peek-hosted-"));
+  const run = (...a) => execFileSync(exe, a, { env: { ...process.env, BUDGET_PEEK_HOME: join(dir, "home") }, encoding: "utf8" });
+  run("init");
+  run("seal", "--out", join(dir, "out"));
+  key = run("key").trim();
+  sealed = readFileSync(join(dir, "out/files/budget.sealed.json"), "utf8");
+  const mjs = join(dir, "out/worker.js");
+  worker = await import(`data:text/javascript;base64,${readFileSync(mjs).toString("base64")}`);
+  [pair, other] = await Promise.all([rsa(), rsa()]);
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "k1" };
+  realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    assert.equal(String(u), "https://team.cloudflareaccess.com/cdn-cgi/access/certs");
+    return Response.json({ keys: [jwk] });
+  };
+});
+after(() => { globalThis.fetch = realFetch; rmSync(dir, { recursive: true, force: true }); });
+
+test("a good sign-in gets the page and the sealed budget, with the strict headers", async () => {
+  const jwt = await token();
+  const page = await ask("/", { jwt });
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /hosted\.js/);
+  assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.match(page.headers.get("x-robots-tag"), /noindex/);
+  assert.equal((await ask("/budget", { jwt })).status, 403, "the page's own header is needed");
+  assert.equal(await (await ask("/budget", { jwt, headers: { "X-Budget-Peek": "1" } })).text(), sealed);
+  assert.equal((await ask("/", { jwt, method: "POST" })).status, 405);
+  assert.equal((await ask("/", { jwt: await token({ email: "partner@example.com" }) })).status, 200, "the second person");
+  const m = JSON.parse(await (await ask("/manifest.webmanifest", { jwt })).text());
+  assert.equal(m.display, "standalone");
+  for (const i of m.icons) {
+    const png = Buffer.from(await (await ask(i.src, { jwt })).arrayBuffer());
+    assert.equal(png.toString("latin1", 1, 4), "PNG");
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes);
+  }
+  // Every script the page asks for, and every file kept for opening offline, is served.
+  const html = await (await ask("/", { jwt })).text(), sw = await (await ask("/sw.js", { jwt })).text();
+  const asked = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), keeps = JSON.parse(/const FILES = (\[.*\]);/.exec(sw)[1]);
+  assert.equal(asked.length, 5);
+  for (const p of [...asked, ...keeps]) assert.equal((await ask(p, { jwt })).status, 200, p);
+  for (const p of asked) assert.ok(keeps.includes(p), p);
+  assert.equal((await ask("/toString", { jwt })).status, 404);
+});
+
+test("every bad sign-in is refused, on every path", async () => {
+  const good = await token();
+  const bad = {
+    none: undefined,
+    "other person": await token({ email: "you@example.com" }),
+    "part of an email": await token({ email: "me" + "@example.co" }),
+    "no email (service token)": await token({ email: undefined }),
+    expired: await token({ exp: NOW - 1 }),
+    "no expiry": await token({ exp: undefined }),
+    "not yet valid": await token({ nbf: NOW + 600 }),
+    "other application": await token({ aud: ["app-2"] }),
+    "other team": await token({ iss: "https://evil.cloudflareaccess.com" }),
+    "wrong signer": await token({}, {}, other),
+    "unknown key": await token({}, { kid: "k2" }),
+    "alg none": `${b64({ alg: "none", kid: "k1" })}.${good.split(".")[1]}.`,
+    "changed claims": [good.split(".")[0], b64({ ...JSON.parse(Buffer.from(good.split(".")[1], "base64url")), exp: NOW + 9e6 }), good.split(".")[2]].join("."),
+    garbage: "x.y.z",
+  };
+  for (const [why, jwt] of Object.entries(bad))
+    for (const path of ["/", "/app.js", "/sw.js", "/budget", "/budget.sealed.json", "/manifest.webmanifest", "/icon-180.png"]) assert.equal((await ask(path, { jwt, headers: { "X-Budget-Peek": "1" } })).status, 403, `${why} ${path}`);
+  for (const k of Object.keys(env)) assert.equal((await ask("/", { jwt: good, e: { ...env, [k]: "" } })).status, 403, `missing ${k}`);
+});
+
+test("the browser code opens what the program sealed, and only with the key", async () => {
+  const box = vm.createContext({ crypto, TextEncoder, TextDecoder, Uint8Array, atob });
+  vm.runInContext(readFileSync(join(import.meta.dirname, "../assets/hosted.js"), "utf8") + "\nglobalThis.unseal = unseal;", box);
+  const v = await box.unseal(JSON.parse(sealed), key.toLowerCase().replaceAll("-", " "));
+  assert.equal(v.budget.lines.length, 4);
+  await assert.rejects(box.unseal(JSON.parse(sealed), "00000-00000-00000-00000"), /does not open/);
+  const cut = JSON.parse(sealed);
+  cut.data = "AAAA" + cut.data.slice(4);
+  await assert.rejects(box.unseal(cut, key), /does not open/);
+});
+
+test("the uploaded files hold no key and no numbers", () => {
+  const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
+  assert.ok(!all.includes(key) && !all.includes("weekly_pay_cents\":"));
+});

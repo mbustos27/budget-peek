@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>budget-peek</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ea8fab'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='8' fill='%23f7b9cb'/%3E%3Cellipse cx='12.5' cy='16' rx='1.8' ry='3' fill='%234a2230'/%3E%3Cellipse cx='19.5' cy='16' rx='1.8' ry='3' fill='%234a2230'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+<script src="/base.js" defer></script>
+<script src="/top.js" defer></script>
+<script src="/spend.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1 class="name">budget-peek</h1>
+    </div>
+    <div class="prefs">
+      <div id="choices" class="choices">
+      <label>Theme
+        <select id="pref-theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>Text
+        <select id="pref-size">
+          <option value="normal">Normal</option>
+          <option value="large">Large</option>
+          <option value="xlarge">Extra large</option>
+        </select>
+      </label>
+      </div>
+      <button type="button" id="hide" class="quiet">Hide<span class="unseen-small"> amounts</span></button>
+      <button type="button" id="close" class="quiet">Close</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status" aria-live="polite">Reading the budget…</p>
+
+  <p id="sample" class="status" hidden>These numbers are made up. <code>peek pay set 700</code>, with your weekly pay, starts your own budget.</p>
+
+  <div id="wait" class="wait" aria-hidden="true"><div class="card"></div><div class="card"></div><div class="card tall"></div></div>
+  <div id="empty" class="card empty" hidden>
+    <h2>No budget yet</h2>
+    <p><code>peek pay set 700</code>, with your weekly pay, starts one.</p>
+  </div>
+
+  <div id="out" hidden>
+    <div class="row hero-row">
+      <section class="card hero" aria-labelledby="hero-h">
+        <svg class="scene" viewBox="0 18 360 206" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="250"><stop class="sky-a" offset="0"/><stop class="sky-b" offset=".62"/><stop class="sky-c" offset="1"/></linearGradient>
+            <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop class="sun-a" offset="0"/><stop class="sun-b" offset="1"/></linearGradient>
+            <mask id="stripes"><circle cx="180" cy="112" r="78" fill="#fff"/><path d="M90 118h180v4H90zM90 134h180v6H90zM90 152h180v8H90zM90 172h180v11H90z"/></mask>
+          </defs>
+          <rect x="-400" y="-600" width="1160" height="850" fill="url(#sky)"/>
+          <g class="sun"><rect x="100" y="30" width="160" height="164" fill="url(#sun)" mask="url(#stripes)"/></g>
+          <path class="hill-a" d="M-400 178q90-40 190-8t180-16q70-34 150 6t150-12q80-36 170 4t320-8v110H-400z"/>
+          <path class="hill-b" d="M-400 214q160-34 330-12t300-14q120-22 240 10t290-4v60H-400z"/>
+          <ellipse class="shade" cx="180" cy="206" rx="62" ry="6"/>
+          <g transform="translate(92 72) scale(.88)">
+          <circle class="coin" cx="104" cy="14" r="12"/>
+          <path class="pig-dark" d="M46 58 38 22q24 2 36 22zM154 58l8-36q-24 2-36 22z"/>
+          <rect class="pig-dark" x="52" y="126" width="24" height="26" rx="10"/>
+          <rect class="pig-dark" x="124" y="126" width="24" height="26" rx="10"/>
+          <ellipse class="pig-body" cx="100" cy="90" rx="74" ry="56"/>
+          <rect class="pig-ink" x="84" y="39" width="32" height="6" rx="3"/>
+          <circle class="pig-blush" cx="48" cy="102" r="10"/>
+          <circle class="pig-blush" cx="152" cy="102" r="10"/>
+          <g class="eyes"><circle class="pig-ink" cx="70" cy="80" r="6"/><circle class="pig-ink" cx="130" cy="80" r="6"/></g>
+          <ellipse class="pig-dark" cx="100" cy="102" rx="25" ry="18"/>
+          <ellipse class="pig-ink" cx="91" cy="102" rx="4" ry="6"/>
+          <ellipse class="pig-ink" cx="109" cy="102" rx="4" ry="6"/>
+        </g>
+        </svg>
+        <div class="hero-text">
+          <h2 id="hero-h">Left each week</h2>
+          <p id="left" class="figure"></p>
+          <div id="meter" hidden>
+            <div class="meter" aria-hidden="true"><i></i></div>
+            <p class="ends"><span id="meter-spent"></span><span id="meter-of"></span></p>
+          </div>
+          <p id="left-sub" class="muted"></p>
+          <div id="try" class="try" hidden>
+            <label for="price">If I buy this</label>
+            <div><input id="price" inputmode="decimal" autocomplete="off" placeholder="$0" aria-describedby="try-out"><button type="button" id="try-clear" class="quiet" hidden>Clear</button></div>
+            <p id="try-out" role="status"></p>
+          </div>
+          <p id="pot-line" class="payday" hidden></p>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="bal-h" id="bal">
+        <h2 id="bal-h">Balances</h2>
+        <dl id="balances" class="balances"></dl>
+        <p id="bal-date" class="muted small"></p>
+        <p id="payday" class="payday" hidden></p>
+      </section>
+    </div>
+
+    <section id="recap" class="card" aria-labelledby="recap-h" hidden>
+      <div class="card-top"><h2 id="recap-h"></h2><button type="button" id="recap-done" class="quiet">Done</button></div>
+      <dl id="recap-rows" class="recap"></dl>
+    </section>
+
+    <section id="spend" class="card" aria-labelledby="spend-h" hidden>
+      <h2 id="spend-h">Spending</h2>
+      <div id="periods" class="periods" role="group" aria-label="Period"></div>
+      <div id="weeks-box" class="weeks-box" hidden>
+        <h3 id="weeks-h">Week by week</h3>
+        <div id="weeks" class="weeks" role="group" aria-labelledby="weeks-h"></div>
+      </div>
+      <div class="spend-cols">
+        <div>
+          <p id="spend-sum" class="big"></p>
+          <p id="spend-diff" class="diff"></p>
+          <p id="spend-sub" class="muted"></p>
+          <div id="days" class="days" role="slider" tabindex="0" aria-label="Everyday spending per day"></div>
+          <h3 id="day-pick" class="day-pick"></h3>
+          <ul id="day-list" class="rows"></ul>
+        </div>
+        <div>
+          <h3>By category</h3>
+          <ul id="cats" class="cats"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="pot" class="card" aria-labelledby="pot-h" hidden>
+      <h2 id="pot-h">The pot</h2>
+      <p id="pot-week" class="big"></p>
+      <p id="pot-sub" class="muted"></p>
+      <ul id="pot-rows" class="plan"></ul>
+      <p id="pot-foot" class="muted small"></p>
+    </section>
+
+    <div class="row">
+      <section class="card" aria-labelledby="month-h">
+        <h2 id="month-h">Plan and reality</h2>
+        <p id="month-sub" class="muted"></p>
+        <ul id="plan" class="plan"></ul>
+        <p id="pot-empty" class="muted small" hidden></p>
+      </section>
+      <section id="soon-card" class="card" aria-labelledby="soon-h">
+        <h2 id="soon-h">Coming up</h2>
+        <ol id="soon" class="rows soon"></ol>
+        <p id="payoff-end" class="muted small"></p>
+        <details id="bills-box" class="fold">
+          <summary id="bills-h">Bills</summary>
+          <ul id="bills" class="rows"></ul>
+          <p id="without" class="muted small"></p>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="foot small"><div id="foot-prefs" class="prefs"></div><p id="foot">Read-only. Numbers change through the <code>peek</code> command; this page picks them up within 20 seconds.</p><p>budget-peek <span id="version"></span></p></footer>
+</body>
+</html>

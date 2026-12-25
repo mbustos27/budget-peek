@@ -1,0 +1,14 @@
+/target
+/hosted
+# Personal data never belongs here.
+simplefin.json
+spending.json
+budget.json
+budget.sealed.json
+seal.key
+upload-token.txt
+.env
+*.csv
+*.qfx
+*.ofx
+*.qbo
