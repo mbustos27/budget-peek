@@ -31,6 +31,9 @@ pub struct Alerts {
     /// The payday the last alert was about, so each shortfall is told once.
     #[serde(default)]
     told: Option<NaiveDate>,
+    /// The due date of the last bill that was told about.
+    #[serde(default)]
+    told_bill: Option<NaiveDate>,
 }
 
 fn file(dir: &Path) -> PathBuf {
@@ -159,26 +162,33 @@ fn post(address: &str, auth: &str) -> Result<u16, String> {
         .map_err(|_| "curl gave no answer code.".to_string())
 }
 
-/// `short` is the payday the money does not reach, if there is one.
-pub fn send(dir: &Path, short: Option<NaiveDate>, test: bool) -> Result<String, String> {
-    send_with(dir, short, test, post)
+/// `short` is the payday the money does not reach, and `due` the date of a bill due by tomorrow, if there is one.
+pub fn send(dir: &Path, short: Option<NaiveDate>, due: Option<NaiveDate>, test: bool) -> Result<String, String> {
+    send_with(dir, short, due, test, post)
 }
 
-fn send_with(dir: &Path, short: Option<NaiveDate>, test: bool, post: impl Fn(&str, &str) -> Result<u16, String>) -> Result<String, String> {
+fn send_with(
+    dir: &Path,
+    short: Option<NaiveDate>,
+    due: Option<NaiveDate>,
+    test: bool,
+    post: impl Fn(&str, &str) -> Result<u16, String>,
+) -> Result<String, String> {
     let Some(mut a) = load(dir)? else { return Ok(OFF.into()) };
     if a.phones.is_empty() {
         return Ok("No phone has been added yet.".into());
     }
     if !test {
-        if short.is_none() {
-            // Covered again: the next shortfall is news, even before the same payday.
-            if a.told.take().is_some() {
-                store::write_json(&file(dir), &a)?;
-            }
-            return Ok("The bills before the next paycheck are covered. No alert sent.".into());
+        // Covered again: the next shortfall is news, even before the same payday.
+        if short.is_none() && a.told.take().is_some() {
+            store::write_json(&file(dir), &a)?;
         }
-        if a.told == short {
-            return Ok("Already told about this paycheck. No alert sent.".into());
+        if due <= a.told_bill && short == a.told {
+            return Ok(if short.is_some() || due.is_some() {
+                "Already told about this. No alert sent.".into()
+            } else {
+                "The bills before the next paycheck are covered, and none is due by tomorrow. No alert sent.".into()
+            });
         }
     }
     let key = pair(&a)?;
@@ -198,6 +208,7 @@ fn send_with(dir: &Path, short: Option<NaiveDate>, test: bool, post: impl Fn(&st
     a.phones.retain(|p| !gone.contains(p));
     if !test && sent > 0 {
         a.told = short;
+        a.told_bill = a.told_bill.max(due);
     }
     store::write_json(&file(dir), &a)?;
     let mut said = format!("Alert sent to {sent} phone{}.", if sent == 1 { "" } else { "s" });
@@ -250,13 +261,30 @@ mod tests {
     }
 
     #[test]
+    fn a_bill_is_told_once_beside_a_shortfall() {
+        let d = home("bill");
+        let day = |s: &str| Some(s.parse::<NaiveDate>().unwrap());
+        on(&d).unwrap();
+        add(&d, PHONE).unwrap();
+        let go = |short, due| send_with(&d, short, due, false, |_, _| Ok(201)).unwrap().starts_with("Alert sent");
+        assert!(go(None, day("2027-01-06")), "the day before");
+        assert!(!go(None, day("2027-01-06")), "the day itself");
+        assert!(!go(None, None));
+        assert!(go(day("2027-01-15"), day("2027-01-06")), "short is other news");
+        assert!(!go(day("2027-01-15"), None));
+        assert!(go(day("2027-01-15"), day("2027-01-10")), "the next bill");
+        assert!(!go(None, day("2027-01-10")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn one_alert_for_each_shortfall_signed_and_without_numbers() {
         let d = home("send");
         let day = |s: &str| Some(s.parse::<NaiveDate>().unwrap());
         let calls = RefCell::new(vec![]);
         let code = RefCell::new(201);
         let go = |short, test| {
-            send_with(&d, short, test, |a, h| {
+            send_with(&d, short, None, test, |a, h| {
                 calls.borrow_mut().push((a.to_string(), h.to_string()));
                 Ok(*code.borrow())
             })

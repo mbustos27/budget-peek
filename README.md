@@ -18,7 +18,7 @@ or month before, and which bills come out before the next paycheck.
 ## What it does
 
 - **What is left, for the week and for each day.** With **If I buy this**, type a price and see both before spending it.
-- **A recap each week.** Last week's total and the biggest change, on one card.
+- **A recap each week and month.** The total and the biggest change, on one card.
 - **Uneven pay.** Weeks plan on the usual check, and the extra from busy months goes into [a pot](#pay-that-changes-with-the-season).
 - **Spending by week, month, day and category.** Tap a day for its purchases or a store for all of its own, or swipe between
   weeks on a phone. New ones since the last visit are marked, and **Find** searches every store.
@@ -75,8 +75,9 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek balance set checking 640` | set a balance |
 | `peek owed 40` | what others owe you, as one total beside the balances; `0` takes it off |
 | `peek try 60` | what a purchase would leave |
-| `peek alerts on` | a phone notification, with no amounts, when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
+| `peek alerts on` | a phone notification, with no amounts, the day before a bill and when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
+| `peek backup FOLDER` | copy the budget into a new dated folder, on another drive for example |
 | `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 
 `peek help COMMAND` lists every option.
@@ -122,6 +123,10 @@ Words with four or more digits (card digits, phone numbers, references) are neve
 The data folder, `~/.budget-peek` unless `BUDGET_PEEK_HOME` says otherwise, holds everything personal: the budget, the
 purchases, the web copy's key and `simplefin.json`. None of it belongs in this repository, and `.gitignore` leaves those
 files out.
+
+`peek backup FOLDER` copies the budget and the purchases into a new dated folder and reads them back. It adds a folder only
+when something changed, and never removes one. The copy can be read by anyone who can open that drive; the web copy's key
+and the bank connection stay out of it. To go back, close the window and copy the files into the data folder.
 
 ## Checks
 

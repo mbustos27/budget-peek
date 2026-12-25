@@ -100,9 +100,17 @@ enum Cmd {
     /// Make the changes a phone sent. tools/moves.mjs runs this.
     #[command(hide = true)]
     Moves { file: std::path::PathBuf },
-    /// A phone notification when the money will not cover the bills before the next paycheck. Off until turned on.
+    /// A phone notification the day before a bill, and when the money will not cover the bills before the next
+    /// paycheck. Off until turned on.
     #[command(subcommand)]
     Alerts(AlertsCmd),
+    /// Copy the budget into a new dated folder, on another drive for example. Older copies there stay.
+    Backup {
+        to: std::path::PathBuf,
+        /// Another file to copy with it. Can be given more than once.
+        #[arg(long = "with", value_name = "FILE")]
+        with: Vec<std::path::PathBuf>,
+    },
     /// Go back to the version before the last change. A second undo goes forward again.
     Undo,
     /// Print where the budget file is.
@@ -131,7 +139,7 @@ enum AlertsCmd {
     Add { address: String },
     /// Print whether alerts are on, and for how many phones.
     Show,
-    /// Send the alert, if the money falls short and it has not been sent for this paycheck.
+    /// Send the alert, if a bill is due by tomorrow or the money falls short, once for each.
     Send {
         /// Send it now, short or not. The phone shows the same words as a real one.
         #[arg(long)]
@@ -928,6 +936,10 @@ fn run(cmd: Cmd) -> Result<(), String> {
             }
             println!("Wrote a sample budget: {}", store::file(&dir).display());
         }
+        Cmd::Backup { to, with } => match store::backup(&dir, &to, &with, &chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string())? {
+            Some(p) => println!("Copied to {}.", p.display()),
+            None => println!("Nothing changed since the newest copy in {}.", to.display()),
+        },
         Cmd::Undo => {
             store::undo(&dir)?;
             println!("Went back to the version before the last change.");
@@ -987,8 +999,20 @@ fn run(cmd: Cmd) -> Result<(), String> {
                 AlertsCmd::Show => push::load(&dir)?.map_or(push::OFF.into(), |a| format!("Alerts are on. Phones: {}.", a.phones.len())),
                 AlertsCmd::Send { test } => {
                     let b = store::load(&dir)?.ok_or(none)?;
-                    let p = page(&dir, &b, today)?.payday;
-                    push::send(&dir, p.filter(|p| today < p.date && p.left_cents < 0).map(|p| p.date), test)?
+                    let v = page(&dir, &b, today)?;
+                    // The last of them, so a second bill on the next day is still news.
+                    let due = v
+                        .upcoming
+                        .iter()
+                        .map(|x| x.date)
+                        .filter(|d| (0..=1).contains(&(*d - today).num_days()))
+                        .max();
+                    push::send(
+                        &dir,
+                        v.payday.filter(|p| today < p.date && p.left_cents < 0).map(|p| p.date),
+                        due,
+                        test,
+                    )?
                 }
             }
         ),

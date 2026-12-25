@@ -359,3 +359,20 @@ test("looking up a store lists its purchases from both months", () => {
   run("S.look('Corner Market')");
   assert.deepEqual([see("day-pick").textContent, see("find").value, see("find-box").hidden], ["2 purchases, $35", "Corner Market", false]);
 });
+
+test("the first week of a month opens with a recap of the one before, until it is put away", () => {
+  const cat = (name, cents, covered = false) => ({ name, cents, covered }), kept = {};
+  const week = (from, to) => ({ from, to, everyday_cents: 4000, purchases: [], categories: [], before: null });
+  const old = { from: "2026-12-01", to: "2026-12-31", everyday_cents: 90000, purchases: [{}], categories: [cat("Groceries", 50000), cat("Phone", 9000, true)], before: { everyday_cents: 100000, categories: { Groceries: 20000, Phone: 100 } } };
+  const b = { week: { left_cents: 5000 }, left_month_cents: 120000, lines: [{ category: "Phone" }], spending: { through: "2027-01-01", periods: [week("2027-01-01", "2027-01-07"), week("2026-12-25", "2026-12-31"), { from: "2027-01-01", to: "2027-01-31", purchases: [] }, old] } };
+  const on = (now, x = b) => { const p = page(now, kept); p.run("recap(v)", x); return p.see("recap-month").hidden ? null : p; };
+  const p = on("2027-01-01T09:00:00");
+  assert.equal(p.see("recap-month-h").textContent, "December recap");
+  assert.deepEqual(p.see("recap-month-rows").children.map((x) => x.textContent), ["Spent$900$100 less than the month before", "The plan for a month$1,200$300 under", "Biggest changeGroceries$300 more"]);
+  assert.ok(on("2027-01-07T09:00:00"));
+  assert.equal(on("2027-01-08T09:00:00"), null, "a week later");
+  assert.equal(on("2027-01-01T09:00:00", { ...b, spending: { ...b.spending, through: "2026-12-30" } }), null, "the last day is not loaded");
+  p.see("main").focus = () => {};
+  p.see("recap-month-done").onclick();
+  assert.equal(on("2027-01-02T09:00:00"), null, "put away");
+});

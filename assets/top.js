@@ -142,25 +142,43 @@ function pot(b) {
   $("pot-foot").textContent = `${z.added ? `The ${day(z.added.date)} paycheck added ${exact(z.added.cents)}. ` : ""}Smaller paychecks and weeks that go over come out of the pot. It is a sum on this page; no money moves.`;
 }
 
-/** One card when a new week starts, as soon as all of last week's purchases are in, until it is put away. */
+/** One card when a new week starts, and one when a new month does, once all of the purchases before it are in. Each
+ * stays until it is put away, the month's for a week at most. */
 function recap(b) {
-  const s = b.spending, w = thisWeek(b), p = s && s.periods[1];
-  const show = !!w && s.through >= p.to && p.purchases.length > 0 && kept("recap") !== s.periods[0].from;
-  $("recap").hidden = !show;
+  const s = b.spending, [week, was, month, old] = s ? s.periods : [];
+  const name = (iso, o) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", o);
+  const ready = (p) => !!p && s.through >= p.to && p.purchases.length > 0;
+  card("recap", thisWeek(b) && ready(was) && week.from, () => [`${name(week.from, { weekday: "long" })} recap`, recapRows(b, was, "Last week", "the week before")]);
+  const now = today();
+  card("recap-month", ready(old) && now >= month.from && now <= month.to && Number(now.slice(8)) <= 7 && month.from, () => {
+    const rows = recapRows(b, old, "Spent", "the month before"), gap = Math.floor(b.left_month_cents / 100) - Math.round(old.everyday_cents / 100);
+    if (b.left_month_cents > 0) rows.splice(1, 0, ["The plan for a month", F0.format(Math.floor(b.left_month_cents / 100)), gap ? `${F0.format(Math.abs(gap))} ${gap > 0 ? "under" : "over"}` : "met"]);
+    return [`${name(old.from, { month: "long" })} recap`, rows];
+  });
+}
+
+/** `on` is what it is about: once put away, it comes back with the next one. */
+function card(id, on, holds) {
+  const show = !!on && kept(id) !== on;
+  $(id).hidden = !show;
   if (!show) return;
-  $("recap-h").textContent = `${new Date(s.periods[0].from + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })} recap`;
+  const [title, rows] = holds();
+  $(`${id}-h`).textContent = title;
+  $(`${id}-rows`).replaceChildren(...rows.map(([k, v, tag]) => el("div", {}, el("dt", { text: k }), el("dd", {}, el("b", { text: v }), tag ? el("span", { class: "tag", text: tag }) : null))));
+  $(`${id}-done`).onclick = () => { kept(id, on); $(id).hidden = true; $("main").focus({ preventScroll: true }); };
+}
+
+/** The total of a finished week or month, and the category that changed most. */
+function recapRows(b, p, label, before) {
   const was = p.before, d = was ? p.everyday_cents - was.everyday_cents : 0;
-  const than = (x) => (x === 0 ? "the same as" : `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"} than`);
-  const rows = [["Last week", dollars(p.everyday_cents), was ? `${than(d)} the week before` : ""]];
-  if (was) {
-    const now = Object.fromEntries(p.categories.filter((c) => !c.covered).map((c) => [c.name, c.cents]));
-    const bills = new Set(b.lines.map((l) => (l.category || "").toLowerCase()));
-    const all = new Set([...Object.keys(now), ...Object.keys(was.categories).filter((n) => !bills.has(n.toLowerCase()))]);
-    const [name, x] = [...all].map((n) => [n, (now[n] || 0) - (was.categories[n] || 0)]).sort((a, z) => Math.abs(z[1]) - Math.abs(a[1]))[0] || [];
-    if (x) rows.push(["Biggest change", name, `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"}`]);
-  }
-  $("recap-rows").replaceChildren(...rows.map(([k, v, tag]) => el("div", {}, el("dt", { text: k }), el("dd", {}, el("b", { text: v }), tag ? el("span", { class: "tag", text: tag }) : null))));
-  $("recap-done").onclick = () => { kept("recap", s.periods[0].from); $("recap").hidden = true; $("main").focus({ preventScroll: true }); };
+  const rows = [[label, dollars(p.everyday_cents), !was ? "" : `${d === 0 ? "the same as" : `${dollars(Math.abs(d))} ${d > 0 ? "more" : "less"} than`} ${before}`]];
+  if (!was) return rows;
+  const now = Object.fromEntries(p.categories.filter((c) => !c.covered).map((c) => [c.name, c.cents]));
+  const bills = new Set(b.lines.map((l) => (l.category || "").toLowerCase()));
+  const all = new Set([...Object.keys(now), ...Object.keys(was.categories).filter((n) => !bills.has(n.toLowerCase()))]);
+  const [name, x] = [...all].map((n) => [n, (now[n] || 0) - (was.categories[n] || 0)]).sort((a, z) => Math.abs(z[1]) - Math.abs(a[1]))[0] || [];
+  if (x) rows.push(["Biggest change", name, `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"}`]);
+  return rows;
 }
 
 /** Typing changes the numbers; Clear or Escape puts them back. */

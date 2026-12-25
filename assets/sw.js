@@ -12,7 +12,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 // The alert carries no numbers, so these are the only words it can show.
 self.addEventListener("push", (e) => e.waitUntil(self.registration.showNotification("Budget", {
-  body: "The bills before the next paycheck are more than what is in the account.", tag: "budget-short", icon: "/icon-180.png",
+  body: "A bill is due by tomorrow, or the bills before the next paycheck are more than what is in the account. Open to see which.", tag: "budget-short", icon: "/icon-180.png",
 })));
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

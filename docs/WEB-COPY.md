@@ -54,8 +54,8 @@ A passkey replaces the emailed code only. The budget key is still needed once on
 
 ## A phone alert
 
-One notification when the balance will not cover the dated bills before the next paycheck, once for each paycheck. It holds
-no amounts, and your computer sends it straight to the phone maker's push service.
+One notification the day before a dated bill, and one when the balance will not cover the bills before the next paycheck,
+once for each. It has the same words for both and no amounts, and your computer sends it straight to the phone maker's push service.
 
 1. `peek alerts on`, then seal and upload again.
 2. On an iPhone, add the page to the Home Screen and open it from there. "Remember on this device" has to be on.

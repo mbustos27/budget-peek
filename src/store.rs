@@ -77,9 +77,100 @@ pub fn undo(dir: &Path) -> Result<(), String> {
     save(dir, &b)
 }
 
+/// What a backup holds: everything made by hand or read from a bank. The web copy's key, the phone's address and
+/// any service sign-in stay out, because the budget itself is readable in a backup.
+const KEEP: [&str; 5] = ["budget.json", "spending.json", "owed.json", "sorting.json", "phone-sorting.json"];
+
+/// Copies the budget into a new dated folder in `to` and reads it back. None when the newest copy there is the same.
+/// Nothing in `to` is ever changed or removed.
+pub fn backup(dir: &Path, to: &Path, with: &[PathBuf], stamp: &str) -> Result<Option<PathBuf>, String> {
+    let fail = |p: &Path, e: std::io::Error| format!("{} could not be copied: {e}", p.display());
+    let mut files = vec![];
+    for p in KEEP.iter().map(|n| dir.join(n)).filter(|p| p.exists()).chain(with.iter().cloned()) {
+        let name = p
+            .file_name()
+            .ok_or_else(|| format!("{} is not a file.", p.display()))?
+            .to_os_string();
+        if files.iter().any(|(n, _)| *n == name) {
+            return Err(format!("Two files are named {}.", name.to_string_lossy()));
+        }
+        files.push((name, std::fs::read(&p).map_err(|e| fail(&p, e))?));
+    }
+    if !file(dir).exists() {
+        return Err("There is no budget to copy yet.".into());
+    }
+    // Only the last folder is made, so a drive that is not connected is an error and not a new folder somewhere else.
+    if !to.is_dir() {
+        std::fs::create_dir(to).map_err(|e| format!("{} could not be made: {e}", to.display()))?;
+    }
+    let real = |p: &Path| p.canonicalize().map_err(|e| fail(p, e));
+    if real(to)?.starts_with(real(dir)?) {
+        return Err("That folder is inside the data folder. A backup belongs on another drive.".into());
+    }
+    let same = |at: &Path| {
+        std::fs::read_dir(at).is_ok_and(|x| x.count() == files.len())
+            && files.iter().all(|(n, body)| std::fs::read(at.join(n)).is_ok_and(|x| x == *body))
+    };
+    let dated = |n: &str| n.len() == stamp.len() && n.chars().all(|c| c.is_ascii_digit() || c == '-');
+    let newest = std::fs::read_dir(to)
+        .map_err(|e| fail(to, e))?
+        .flatten()
+        .filter(|x| dated(&x.file_name().to_string_lossy()))
+        .map(|x| x.path())
+        .max();
+    if newest.is_some_and(|n| same(&n)) {
+        return Ok(None);
+    }
+    // The dated name comes last, so a copy that stopped halfway never looks like a whole one.
+    let (part, done) = (to.join(format!("{stamp}.part")), to.join(stamp));
+    std::fs::create_dir(&part).map_err(|e| fail(&part, e))?;
+    for (n, body) in &files {
+        std::fs::write(part.join(n), body).map_err(|e| fail(&part.join(n), e))?;
+    }
+    if !same(&part) {
+        return Err(format!("The copy in {} does not read back the same.", part.display()));
+    }
+    std::fs::rename(&part, &done).map_err(|e| fail(&done, e))?;
+    Ok(Some(done))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_backup_is_whole_dated_and_leaves_the_key_out() {
+        let root = std::env::temp_dir().join(format!("budget-peek-backup-{}", std::process::id()));
+        let (dir, to) = (root.join("data"), root.join("copies"));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(backup(&dir, &to, &[], "2026-12-25-070000").is_err(), "no budget yet");
+        let mut b = crate::model::sample("2026-12-23".parse().unwrap());
+        save(&dir, &b).unwrap();
+        for secret in ["seal.key", "alerts.json", "simplefin.json"] {
+            std::fs::write(dir.join(secret), "private").unwrap();
+        }
+        std::fs::write(root.join("extra.txt"), "mine").unwrap();
+        let go = |stamp: &str| backup(&dir, &to, &[root.join("extra.txt")], stamp);
+        let one = go("2026-12-25-070000").unwrap().unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(&one)
+            .unwrap()
+            .map(|x| x.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["budget.json", "extra.txt"]);
+        assert_eq!(load(&one).unwrap(), Some(b.clone()));
+        assert_eq!(go("2026-12-26-070000"), Ok(None), "nothing changed");
+        b.pay.weekly_cents += 1;
+        save(&dir, &b).unwrap();
+        assert!(go("2026-12-27-070000").unwrap().is_some());
+        assert!(one.exists(), "the older copy stays");
+        assert!(backup(&dir, &dir.join("copies"), &[], "2026-12-28-070000")
+            .unwrap_err()
+            .contains("another drive"));
+        assert!(backup(&dir, &root.join("gone/copies"), &[], "2026-12-28-070000").is_err());
+        assert!(!root.join("gone").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn save_load_undo_round_trip() {
