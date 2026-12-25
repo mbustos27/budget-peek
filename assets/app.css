@@ -323,7 +323,7 @@ details[open] > summary::before { content: "\25BE"; }
 .wrong { color: var(--bad); font-weight: 600; }
 .wrong:empty { display: none; }
 
-/* ---------- motion: one entrance, then still ---------- */
+/* ---------- motion: one entrance, then only the pig blinks ---------- */
 
 .is-bill .track i { background: var(--edge); }
 
@@ -334,12 +334,13 @@ details[open] > summary::before { content: "\25BE"; }
   .day i, .wk i { transition: height .45s cubic-bezier(.2, .9, .3, 1); }
   .meter i, .track i { transition: width .45s cubic-bezier(.2, .9, .3, 1); }
   .coin-now .coin { animation: drop .9s cubic-bezier(.3, 0, .6, 1) .2s both; }
-  .first .eyes { transform-box: fill-box; transform-origin: center; animation: blink .25s 1.15s 2; }
+  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 19s linear infinite; }
 }
 @keyframes wait { to { opacity: .45; } }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes drop { 0% { transform: translateY(-34px); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; } }
-@keyframes blink { 50% { transform: scaleY(.1); } }
+/* Five blinks in 19 seconds, at uneven gaps, two of them close together. */
+@keyframes blink { 0%, 6.21%, 7.58%, 26.74%, 28.11%, 46.21%, 47.58%, 48.58%, 49.95%, 76.21%, 77.58%, 100% { transform: none; } 6.84%, 27.37%, 46.84%, 49.21%, 76.84% { transform: scaleY(.08); } }
 /* ---------- iPhone notch and home bar ---------- */
 
 .top { padding-top: env(safe-area-inset-top); }
