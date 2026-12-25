@@ -199,6 +199,7 @@ pub fn read(text: &str) -> Result<File, String> {
                 merchant: merchant(at(l.name)),
                 category: l.category.map(at).unwrap_or("").to_string(),
                 cents,
+                seen: None,
             },
             l.card && !paid,
         );
@@ -245,6 +246,7 @@ fn ofx(text: &str) -> Result<File, String> {
                 merchant: merchant(&name),
                 category: String::new(),
                 cents,
+                seen: None,
             },
             card && !paid,
         );

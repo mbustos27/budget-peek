@@ -61,6 +61,15 @@ pub fn write_json<T: serde::Serialize>(p: &Path, v: &T) -> Result<(), String> {
     std::fs::rename(&tmp, p).map_err(fail)
 }
 
+/// What other people owe, as one total. Zero when nothing was set.
+pub fn owed(dir: &Path) -> Result<i64, String> {
+    Ok(read_json(&dir.join("owed.json"))?.unwrap_or(0))
+}
+
+pub fn set_owed(dir: &Path, cents: i64) -> Result<(), String> {
+    write_json(&dir.join("owed.json"), &cents)
+}
+
 /// Swaps the budget with the version before the last change; a second undo swaps back.
 pub fn undo(dir: &Path) -> Result<(), String> {
     let old = std::fs::read_to_string(prev(dir)).map_err(|_| "There is no earlier version to go back to.".to_string())?;
@@ -88,6 +97,9 @@ mod tests {
         assert_eq!(load(&dir).unwrap(), Some(b));
         std::fs::write(file(&dir), "{\"lines\": 3}").unwrap();
         assert!(load(&dir).unwrap_err().contains("has a mistake"));
+        assert_eq!(owed(&dir), Ok(0));
+        set_owed(&dir, 4_000).unwrap();
+        assert_eq!(owed(&dir), Ok(4_000));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

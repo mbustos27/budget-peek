@@ -56,10 +56,35 @@ function month(b) {
   $("without").textContent = p == null ? "" : `Without ${b.pending.join(" and ")}: ${floor(p - b.left_week_cents)} more each week.`;
 }
 
+/** The last charge of each subscription, and what changed, from this month's and last month's purchases. */
+function subscriptions(b) {
+  const s = b.spending, by = new Map();
+  const sub = (x) => /^subscriptions?$/i.test(x.category) && x.cents > 0;
+  for (const x of s ? [...s.periods[3].purchases, ...s.periods[2].purchases].filter(sub) : []) by.set(x.name, [...(by.get(x.name) || []), x]);
+  const before = s && s.periods[3], month = before && monthName(before.from);
+  // Last month counts only when the purchases go back to its first week.
+  const whole = !!before && before.purchases.some((x) => Number(x.date.slice(8)) <= 7);
+  const rows = [...by.values()].map((all) => {
+    all.sort((x, y) => x.date.localeCompare(y.date));
+    const last = all[all.length - 1], old = all.filter((x) => x.date <= before.to), now = all.filter((x) => x.date > before.to);
+    // One charge in each month is a price that can be compared. Several are different things.
+    const d = old.length === 1 && now.length === 1 ? last.cents - old[0].cents : 0;
+    // A charge in the first days of a month can be the one that fell just before last month.
+    const fresh = whole && !old.length && Number(last.date.slice(8)) > 3;
+    return { last, up: d > 0 || fresh, note: d ? `${exact(Math.abs(d))} ${d > 0 ? "more" : "less"} than in ${month}` : fresh ? `no charge in ${month}` : "" };
+  }).sort((x, y) => y.last.cents - x.last.cents);
+  const changed = rows.filter((x) => x.up).length;
+  $("subs-box").hidden = !rows.length;
+  $("subs-h").textContent = `Subscriptions: ${rows.length}, ${changed ? "" : "last charges "}${dollars(rows.reduce((n, x) => n + x.last.cents, 0))}${changed ? `, ${changed} new or higher` : ""}`;
+  $("subs").replaceChildren(...rows.map(({ last: x, note, up }) => el("li", {}, el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: `last charge ${day(x.date)}` }),
+    note ? el("span", { class: "tag line" + (up ? " up" : ""), text: note }) : null), el("span", { class: "num", text: exact(x.cents) }))));
+}
+
 function soon(b) {
   const now = today();
   capped($("soon"), b.upcoming.filter((u) => u.date >= now).map((u) =>
     el("li", {}, el("time", { datetime: u.date, text: day(u.date) }), el("span", { text: u.line }), el("span", { class: "num", text: exact(u.cents) }))), 3, "No dated bills.");
+  subscriptions(b);
   const p = b.payoff;
   if (!p) return void ($("payoff-end").textContent = "");
   const n = p.payments.length, last = n && p.payments[n - 1].date;
@@ -94,6 +119,12 @@ function draw(v) {
   $("version").textContent = v.version || "";
   const b = v.budget;
   if (!b) return;
+  // Only the days of the last two visits are kept, so the marks stay for the whole day.
+  if (!v.sample && !S.since) {
+    const [last, before] = (kept("visits") || "").split(" ");
+    if (last !== today()) kept("visits", `${today()} ${last || ""}`.trim());
+    S.since = (last === today() ? before : last) || null;
+  }
   const back = keepFocus();
   sky(b);
   S.shown = now;
@@ -124,6 +155,8 @@ function applyPrefs() {
 
 document.addEventListener("DOMContentLoaded", () => {
   applyPrefs();
+  scene();
+  setInterval(scene, 60000);
   // On a phone the two choices sit at the end of the page, and the numbers come first.
   const phone = matchMedia("(max-width: 34rem)"), bar = $("choices").parentElement;
   const place = () => { if (phone.matches) $("foot-prefs").append($("choices")); else bar.prepend($("choices")); };
@@ -133,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
   priceBox(() => { if (S.view && S.view.budget) hero(S.view.budget); });
   const hide = (on) => {
     S.hide = on;
-    $("hide").firstChild.data = on ? "Show" : "Hide";
+    $("hide-word").textContent = on ? "Show" : "Hide";
     if (S.view && S.view.budget) { const back = keepFocus(); paint(S.view.budget); back(); }
   };
   $("hide").addEventListener("click", () => { kept("hide", S.hide ? "" : "1"); hide(!S.hide); });

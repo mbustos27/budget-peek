@@ -103,7 +103,7 @@ fn page() -> String {
         )
         .replace("Reading the budget…", "")
         .replace(
-            "Read-only. Numbers change through the <code>peek</code> command; this page picks them up within 20 seconds.",
+            "This page only shows the numbers. The <code>peek</code> command changes them, and the page follows within 20 seconds.",
             "Read-only. Decrypted in this browser only.",
         )
         .replace("class=\"quiet\">Close<", "class=\"quiet\" hidden>Lock<")

@@ -3,6 +3,7 @@
 mod autostart;
 mod bank;
 mod model;
+mod push;
 mod seal;
 mod season;
 mod spend;
@@ -23,6 +24,14 @@ use model::{money, parse_money, Balance, Budget, Kind, Line, Paycheck, Payoff, S
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
+}
+
+/// The page from the saved files.
+fn page(dir: &std::path::Path, b: &model::Budget, today: chrono::NaiveDate) -> Result<model::View, String> {
+    Ok(model::View {
+        owed_cents: store::owed(dir)?,
+        ..model::page(b, &spend::load(dir)?, today)
+    })
 }
 
 #[derive(Subcommand)]
@@ -73,6 +82,14 @@ enum Cmd {
         #[arg(value_parser = parse_money)]
         price: i64,
     },
+    /// Set the total other people owe you; the window shows it with the balances. 0 takes it off.
+    Owed {
+        #[arg(value_parser = parse_money)]
+        amount: i64,
+    },
+    /// A phone notification when the money will not cover the bills before the next paycheck. Off until turned on.
+    #[command(subcommand)]
+    Alerts(AlertsCmd),
     /// Go back to the version before the last change. A second undo goes forward again.
     Undo,
     /// Print where the budget file is.
@@ -88,6 +105,24 @@ enum Cmd {
         /// Make a new key first. The hosted copy opens with it after the next `peek seal` and upload.
         #[arg(long)]
         new: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum AlertsCmd {
+    /// Turn alerts on. After the next `peek seal` and upload, the hosted page has a "Phone alert" button.
+    On,
+    /// Turn alerts off and forget every phone.
+    Off,
+    /// Add a phone, with the address its page shows.
+    Add { address: String },
+    /// Print whether alerts are on, and for how many phones.
+    Show,
+    /// Send the alert, if the money falls short and it has not been sent for this paycheck.
+    Send {
+        /// Send it now, short or not. The phone shows the same words as a real one.
+        #[arg(long)]
+        test: bool,
     },
 }
 
@@ -358,12 +393,19 @@ enum PayCmd {
     },
 }
 
+fn parse_signed(s: &str) -> Result<i64, String> {
+    s.trim()
+        .strip_prefix('-')
+        .map_or_else(|| parse_money(s), |x| parse_money(x).map(|c| -c))
+}
+
 #[derive(Subcommand)]
 enum BalanceCmd {
-    /// Change a balance, or add it if the id is new. For a card, the amount is what is owed.
+    /// Change a balance, or add it if the id is new. For a card, the amount is what is owed. An overdrawn
+    /// account is below zero, like -12.50.
     Set {
         id: String,
-        #[arg(value_parser = parse_money)]
+        #[arg(value_parser = parse_signed, allow_hyphen_values = true)]
         amount: i64,
         #[arg(long)]
         name: Option<String>,
@@ -489,6 +531,9 @@ fn change(b: &mut Budget, cmd: Cmd, today: NaiveDate) -> Result<String, String> 
                 b.balances.len() - 1
             });
             let x = &mut b.balances[i];
+            if amount < 0 && kind.unwrap_or(x.kind) == Kind::Card {
+                return Err("What is owed on a card cannot be below zero.".into());
+            }
             x.cents = amount;
             x.name = name.unwrap_or(std::mem::take(&mut x.name));
             x.kind = kind.unwrap_or(x.kind);
@@ -699,7 +744,7 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
                 .collect();
             moved.sort();
             moved.dedup();
-            let n = s.import(all, through.unwrap_or(today))?;
+            let n = s.import(all, through.unwrap_or(today), today)?;
             said += &format!("Loaded {n} purchases.");
             if !moved.is_empty() {
                 said += "\nThese look like card payments or transfers, and they are counted as spending. `peek spend ignore \"TEXT\"` leaves them out:";
@@ -818,14 +863,10 @@ fn run(cmd: Cmd) -> Result<(), String> {
             if json {
                 println!(
                     "{}",
-                    serde_json::to_string_pretty(&model::page(&b, &spend::load(&dir)?, today)).map_err(|e| e.to_string())?
+                    serde_json::to_string_pretty(&page(&dir, &b, today)?).map_err(|e| e.to_string())?
                 );
             } else {
-                print!(
-                    "{}{}",
-                    render(&b, today),
-                    render_spending(&model::page(&b, &spend::load(&dir)?, today))
-                );
+                print!("{}{}", render(&b, today), render_spending(&page(&dir, &b, today)?));
             }
         }
         Cmd::Init => {
@@ -847,7 +888,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let key = seal::key(&dir, false)?;
             let fail = |e: std::io::Error| format!("{} could not be written: {e}", out.display());
             std::fs::create_dir_all(out.join("files")).map_err(fail)?;
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "budget": model::page(&b, &spend::load(&dir)?, today) });
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;
@@ -858,15 +899,38 @@ fn run(cmd: Cmd) -> Result<(), String> {
             );
         }
         Cmd::Spend(cmd) => println!("{}", spend_change(&dir, cmd, today)?),
+        Cmd::Owed { amount } => {
+            store::set_owed(&dir, amount)?;
+            println!("Owed to you: {}", money(amount));
+        }
+        Cmd::Alerts(cmd) => println!(
+            "{}",
+            match cmd {
+                AlertsCmd::On if push::on(&dir)? =>
+                    "Alerts are on. After the next `peek seal` and upload, the hosted page has a \"Phone alert\" button.".into(),
+                AlertsCmd::On => "Alerts were on already.".into(),
+                AlertsCmd::Off if push::off(&dir)? => "Alerts are off, and no phone is on the list.".to_string(),
+                AlertsCmd::Off => "Alerts were off already.".into(),
+                AlertsCmd::Add { address } if push::add(&dir, &address)? =>
+                    "Phone added. `peek alerts send --test` sends it one now.".into(),
+                AlertsCmd::Add { .. } => "That phone was added already.".into(),
+                AlertsCmd::Show => push::load(&dir)?.map_or(push::OFF.into(), |a| format!("Alerts are on. Phones: {}.", a.phones.len())),
+                AlertsCmd::Send { test } => {
+                    let b = store::load(&dir)?.ok_or(none)?;
+                    let p = page(&dir, &b, today)?.payday;
+                    push::send(&dir, p.filter(|p| today < p.date && p.left_cents < 0).map(|p| p.date), test)?
+                }
+            }
+        ),
         Cmd::Key { new } => println!("{}", seal::key(&dir, new)?),
         Cmd::Season(SeasonCmd::Show) | Cmd::Pot { cmd: None } => {
             let b = store::load(&dir)?.ok_or(none)?;
-            let z = model::page(&b, &spend::load(&dir)?, today).season.ok_or(NO_SEASON)?;
+            let z = page(&dir, &b, today)?.season.ok_or(NO_SEASON)?;
             print!("{}", render_season(&z));
         }
         Cmd::Try { price } => {
             let b = store::load(&dir)?.ok_or(none)?;
-            print!("{}", render_try(&model::page(&b, &spend::load(&dir)?, today), price)?);
+            print!("{}", render_try(&page(&dir, &b, today)?, price)?);
         }
         cmd @ (Cmd::Season(_) | Cmd::Pot { .. }) => {
             let mut b = store::load(&dir)?.unwrap_or_default();

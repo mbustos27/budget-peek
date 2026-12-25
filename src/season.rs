@@ -287,6 +287,7 @@ mod tests {
             merchant: "SHOP".into(),
             category: String::new(),
             cents,
+            seen: None,
         }
     }
 

@@ -60,6 +60,9 @@ pub struct Purchase {
     pub category: String,
     /// Positive is spent, negative is a refund.
     pub cents: i64,
+    /// The day an import first had it. None for the ones from before this was kept, and for a first import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<NaiveDate>,
 }
 
 #[derive(Debug, Serialize)]
@@ -99,6 +102,8 @@ pub struct Buy {
     pub category: String,
     pub cents: i64,
     pub covered: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen: Option<NaiveDate>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -204,6 +209,7 @@ impl Spending {
                 date: p.date,
                 name,
                 cents: p.cents,
+                seen: p.seen,
                 covered: covered.iter().any(|c| c.eq_ignore_ascii_case(&category)),
                 category,
             }
@@ -296,10 +302,31 @@ impl Spending {
 
     /// Replaces every purchase from the first new day on, so importing the same export twice
     /// changes nothing. `through` is the day the export was read up to.
-    pub fn import(&mut self, new: Vec<Purchase>, through: NaiveDate) -> Result<usize, String> {
+    pub fn import(&mut self, mut new: Vec<Purchase>, through: NaiveDate, today: NaiveDate) -> Result<usize, String> {
         let first = new.iter().map(|p| p.date).min().ok_or("The file has no purchases.")?;
         if let Some(p) = new.iter().find(|p| p.date > through) {
             return Err(format!("The file has a purchase on {}, after --through {through}.", p.date));
+        }
+        if !self.purchases.is_empty() {
+            // Each earlier purchase accounts for one in the file, so a second coffee at the same price is new.
+            let mut old = self.purchases.clone();
+            for p in &mut new {
+                let was = old
+                    .iter()
+                    .position(|o| (o.date, &o.merchant, o.cents) == (p.date, &p.merchant, p.cents));
+                p.seen = was.map_or(Some(today), |i| old.swap_remove(i).seen);
+            }
+            // A pending purchase can post under another name or day. The one that left the file is then the same.
+            let first = new.iter().map(|p| p.date).min();
+            old.retain(|o| Some(o.date) >= first);
+            for p in new.iter_mut().filter(|p| p.seen == Some(today)) {
+                let was = old
+                    .iter()
+                    .position(|o| o.cents == p.cents && (p.date - o.date).num_days().abs() <= 5);
+                if let Some(i) = was {
+                    p.seen = old.swap_remove(i).seen;
+                }
+            }
         }
         self.purchases.retain(|p| p.date < first);
         let n = new.len();
@@ -343,6 +370,7 @@ fn read_csv(text: &str) -> Result<Vec<Purchase>, String> {
                 merchant: at(m).to_string(),
                 category: c.map(at).unwrap_or("").to_string(),
                 cents: if neg { -cents } else { cents },
+                seen: None,
             })
         })
         .collect()
@@ -394,6 +422,7 @@ pub fn sample(today: NaiveDate) -> Spending {
         ("City Fuel", "Fuel", 4_110),
         ("Book Nook", "Shopping", 1_999),
         ("Phone Co", "Phone", 5_000),
+        ("Film Club", "Subscriptions", 1_499),
     ];
     let purchases = (0..45i64)
         .step_by(2)
@@ -404,6 +433,7 @@ pub fn sample(today: NaiveDate) -> Spending {
                 merchant: m.into(),
                 category: c.into(),
                 cents: cents + i * 13,
+                seen: None,
             }
         })
         .collect();
@@ -429,7 +459,7 @@ mod tests {
             week_start: Weekday::Fri,
             ..Default::default()
         };
-        s.import(read_csv(CSV).unwrap(), d("2026-12-23")).unwrap();
+        s.import(read_csv(CSV).unwrap(), d("2026-12-23"), d("2026-12-23")).unwrap();
         s.rules.push(Rule {
             text: "jewel".into(),
             category: "Gifts".into(),
@@ -458,6 +488,7 @@ mod tests {
         let mut long = spending();
         long.import(
             read_csv("date,merchant,amount\n2026-01-02,OLD,1\n2026-12-23,NEW,2\n").unwrap(),
+            d("2026-12-23"),
             d("2026-12-23"),
         )
         .unwrap();
@@ -519,7 +550,7 @@ mod tests {
             ..Default::default()
         };
         let csv = "date,merchant,category,amount\n2026-12-17,TOY SHOP,,5\n2026-12-18,TOY SHOP,,10\n2026-12-20,TOY SHOP,,20\n2026-12-21,TOY SHOP,,40\n";
-        s.import(read_csv(csv).unwrap(), d("2026-12-22")).unwrap();
+        s.import(read_csv(csv).unwrap(), d("2026-12-22"), d("2026-12-22")).unwrap();
         let hide = Rule {
             text: "toy".into(),
             category: "Other".into(),
@@ -562,7 +593,7 @@ mod tests {
             ..Default::default()
         };
         let csv = "date,merchant,category,amount\n2026-12-01,A,Food,1\n2026-12-11,A,Food,10\n2026-12-15,A,Food,20\n2026-12-15,P,Phone,99\n2026-12-16,A,Food,400\n2026-12-18,A,Food,50\n";
-        s.import(read_csv(csv).unwrap(), d("2026-12-22")).unwrap();
+        s.import(read_csv(csv).unwrap(), d("2026-12-22"), d("2026-12-22")).unwrap();
         let p = s.view(d("2026-12-23"), &["phone"]).unwrap().periods;
         let b = p[0].before.as_ref().unwrap();
         assert_eq!((b.from, b.to, b.everyday_cents), (d("2026-12-11"), d("2026-12-15"), 3_000));
@@ -605,6 +636,7 @@ mod tests {
             merchant: "UBER EATS X".into(),
             category: String::new(),
             cents: 1,
+            seen: None,
         }];
         assert_eq!(s.sort(&s.purchases[0]).0, UNSORTED);
         for (t, c) in [("uber", "Rides"), ("uber eats", "Dining out"), ("eats", "Other")] {
@@ -640,11 +672,25 @@ mod tests {
                 merchant: "OLD".into(),
                 category: String::new(),
                 cents: 1,
+                seen: None,
             },
         );
         let before = s.clone();
-        assert_eq!(s.import(read_csv(CSV).unwrap(), d("2026-12-23")), Ok(5));
+        assert_eq!(s.import(read_csv(CSV).unwrap(), d("2026-12-23"), d("2026-12-23")), Ok(5));
         assert_eq!(s, before);
+        // Two at the same price: the one already here keeps its day, and only the other is new.
+        let again = format!("{}\n2026-12-20,NEW PLACE,,4.00\n2026-12-20,NEW PLACE,,4.00\n", CSV.trim_end());
+        let one = again.trim_end().rsplit_once('\n').unwrap().0.to_string();
+        s.import(read_csv(&one).unwrap(), d("2026-12-23"), d("2026-12-24")).unwrap();
+        s.import(read_csv(&again).unwrap(), d("2026-12-23"), d("2026-12-25")).unwrap();
+        let mut seen: Vec<_> = s.purchases.iter().filter_map(|p| p.seen).collect();
+        seen.sort();
+        assert_eq!(seen, [d("2026-12-24"), d("2026-12-25")]);
+        // Posted two days later under a longer name: still the purchase from before.
+        let posted = again.replacen("2026-12-20,NEW PLACE,", "2026-12-22,NEW PLACE STORE 12,", 1);
+        s.import(read_csv(&posted).unwrap(), d("2026-12-23"), d("2026-12-26")).unwrap();
+        assert!(s.purchases.iter().all(|p| p.seen != Some(d("2026-12-26"))));
+        s = before.clone();
         for (csv, why) in [
             ("a,b\n1,2", "no \"date\""),
             ("date,merchant,amount\nx,y,1", "Row 2"),
@@ -653,7 +699,10 @@ mod tests {
             ("date,merchant,amount\n", "no purchases"),
         ] {
             assert!(
-                read_csv(csv).and_then(|p| s.import(p, d("2026-12-23"))).unwrap_err().contains(why),
+                read_csv(csv)
+                    .and_then(|p| s.import(p, d("2026-12-23"), d("2026-12-23")))
+                    .unwrap_err()
+                    .contains(why),
                 "{csv}"
             );
         }

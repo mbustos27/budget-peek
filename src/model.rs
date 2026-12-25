@@ -132,6 +132,8 @@ pub struct View {
     pub week: Option<Week>,
     pub payday: Option<Payday>,
     pub season: Option<SeasonView>,
+    /// What other people owe, in one total.
+    pub owed_cents: i64,
 }
 
 /// What the first cash balance holds against the dated bills before the next paycheck.
@@ -377,6 +379,7 @@ pub fn view(b: &Budget, today: NaiveDate) -> View {
         week: None,
         payday: None,
         season: None,
+        owed_cents: 0,
         lines,
     }
 }

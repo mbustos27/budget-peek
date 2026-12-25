@@ -5,6 +5,7 @@ simplefin.json
 spending.json
 budget.json
 budget.sealed.json
+alerts.json
 seal.key
 upload-token.txt
 .env

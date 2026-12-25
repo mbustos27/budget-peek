@@ -45,6 +45,46 @@ const offline = {
   },
 };
 
+/** A line for the top of the page when an update was missed. Uploads come once a day, so 30 hours is a missed one. */
+const missed = (sealedAt, now = Date.now()) => (now - Date.parse(sealedAt) > 30 * 3600 * 1000
+  ? `These numbers are from ${new Date(sealedAt).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}. The computer that updates them has not done it since.` : "");
+
+/** The phone alert's button. The browser gives an address for this phone, and the computer that sends alerts is told it by hand. */
+function phoneAlert(key) {
+  const box = document.createElement("div"), go = document.createElement("button"), said = document.createElement("p"), out = document.createElement("textarea"), copy = document.createElement("button");
+  box.className = "alert-box";
+  Object.assign(go, { type: "button", className: "quiet" });
+  Object.assign(copy, { type: "button", className: "quiet", textContent: "Copy" });
+  Object.assign(out, { readOnly: true, rows: 3 });
+  out.setAttribute("aria-label", "This phone's alert address");
+  said.className = "muted small";
+  said.setAttribute("role", "status");
+  let now = null;
+  const show = (sub, note = "") => {
+    now = sub;
+    go.textContent = sub ? "Turn off the phone alert" : "Phone alert";
+    said.textContent = note || (sub ? "On the computer that makes this budget, run peek alerts add with this address:" : "A notification when the bills before the next paycheck are more than what is in the account. It shows no amounts.");
+    out.value = sub ? sub.endpoint : "";
+    box.replaceChildren(go, said, ...(sub ? [out, copy] : []));
+  };
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(out.value); copy.textContent = "Copied"; } catch (_) { out.focus(); out.select(); }
+  });
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    try {
+      if (now) { await now.unsubscribe(); return show(null, "Off on this phone."); }
+      if (await Notification.requestPermission() !== "granted") return show(null, "Notifications are blocked for this page in the phone's settings.");
+      const at = await navigator.serviceWorker.ready;
+      const raw = bytes(key.replace(/-/g, "+").replace(/_/g, "/"));
+      show(await at.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }));
+    } catch (_) { show(now, "The phone did not turn it on."); } finally { go.disabled = false; }
+  });
+  show(null);
+  navigator.serviceWorker.ready.then((at) => at.pushManager.getSubscription()).then((s) => { if (s) show(s); }).catch(() => {});
+  return box;
+}
+
 /** `raw` is a typed key, or one from importKey. */
 async function unseal(sealed, raw) {
   if (sealed.v !== 1) throw new Error("This page is older than the budget file.");
@@ -65,6 +105,8 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
   form.className = "card unlock";
   $("wait").hidden = true;
   const scene = document.querySelector(".scene").cloneNode(true);
+  // The locked page says nothing about the week.
+  delete scene.dataset.mood;
   // Its own gradient names: the original's do not draw while the page is hidden.
   for (const e of scene.querySelectorAll("[id]")) e.id += "-lock";
   for (const e of scene.querySelectorAll("[fill^=url], [mask]")) for (const a of ["fill", "mask"]) {
@@ -172,6 +214,9 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       $("foot").textContent = `Read-only. Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
       if (stays) $("foot").after(drop);
       if (stays && live) offline.keep(text);
+      // iPhones offer notifications only to a page opened from the Home Screen.
+      if (stays && v.alert_key && "PushManager" in globalThis && "Notification" in globalThis) $("foot").after(phoneAlert(v.alert_key));
+      if (live && missed(v.sealed_at)) status(missed(v.sealed_at));
       if (!live) status(`No connection. These are the numbers from ${at}.`);
       $("main").focus({ preventScroll: true });
       scrollTo(0, 0);

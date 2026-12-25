@@ -108,3 +108,49 @@ test("the uploaded files hold no key and no numbers", () => {
   const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
   assert.ok(!all.includes(key) && !all.includes("weekly_pay_cents\":"));
 });
+
+test("the alert shows its fixed words, and a tap opens the budget", async () => {
+  const on = {}, shown = [], opened = [];
+  let windows = [], wait;
+  const self = {
+    addEventListener: (name, f) => { on[name] = f; },
+    registration: { showNotification: async (title, o) => { shown.push([title, o.body]); } },
+    clients: { matchAll: async () => windows, openWindow: async (u) => { opened.push(u); } },
+  };
+  vm.runInContext(readFileSync(join(dir, "out/files/sw.js"), "utf8"), vm.createContext({ self, URL, caches: {}, location: { origin: "https://peek.example" } }));
+  const fire = async (name, e = {}) => { on[name]({ waitUntil: (p) => { wait = p; }, ...e }); await wait; };
+  await fire("push", { data: null });
+  assert.deepEqual(shown, [["Budget", "The bills before the next paycheck are more than what is in the account."]]);
+  assert.doesNotMatch(shown[0].join(" "), /\d|\$/, "no amounts on the lock screen");
+  let closed = 0;
+  const notification = { close: () => { closed++; } };
+  await fire("notificationclick", { notification });
+  assert.deepEqual(opened, ["/"]);
+  windows = [{ focus: async () => { opened.push("focus"); } }];
+  await fire("notificationclick", { notification });
+  assert.deepEqual([opened, closed], [["/", "focus"], 2]);
+});
+
+test("the page is given the alert key only once alerts are on, and never the signing half", async () => {
+  const home = join(dir, "alerts"), run = (...a) => execFileSync(exe, a, { env: { ...process.env, BUDGET_PEEK_HOME: home }, encoding: "utf8" });
+  const c = vm.createContext({ crypto, atob, TextEncoder, TextDecoder, Uint8Array });
+  vm.runInContext(readFileSync(join(dir, "out/files/hosted.js"), "utf8"), c);
+  const open = () => { run("seal", "--out", join(home, "out")); c.s = JSON.parse(readFileSync(join(home, "out/files/budget.sealed.json"), "utf8")); c.k = run("key").trim(); return vm.runInContext("unseal(s, k)", c); };
+  run("init");
+  assert.equal((await open()).alert_key, null);
+  run("alerts", "on");
+  const v = await open(), signing = JSON.parse(readFileSync(join(home, "alerts.json"), "utf8")).key;
+  assert.equal(Buffer.from(v.alert_key, "base64url").length, 65);
+  assert.ok(!JSON.stringify(v).includes(signing));
+  run("alerts", "off");
+  assert.equal((await open()).alert_key, null);
+});
+
+test("a missed daily update is said at the top, and a normal day says nothing", () => {
+  const c = vm.createContext({ Date });
+  vm.runInContext(readFileSync(join(dir, "out/files/hosted.js"), "utf8"), c);
+  const at = new Date(2027, 0, 5, 7, 0), after = (h) => { c.a = at.toISOString(); c.n = at.getTime() + h * 3600e3; return vm.runInContext("missed(a, n)", c); };
+  assert.equal(after(1), "");
+  assert.equal(after(29), "", "the next update is running late");
+  assert.match(after(31), /^These numbers are from Tuesday, Jan 5\./);
+});

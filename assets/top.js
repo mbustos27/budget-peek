@@ -34,12 +34,31 @@ function source(b, live) {
   return `${pay}${pot ? `, plus ${dollars(pot)} from the pot` : ""}, minus ${dollars(bills)} a week for bills.`;
 }
 
+/** The pig follows the week: a smile, worried under a fifth of it, half asleep once it is over. */
+const mood = (start, left) => (left < 0 ? "sleepy" : left < start / 5 ? "worried" : "happy");
+
+/** The sky follows the clock, and the season follows the month. Summer time in January means the southern half of the world. */
+function scene(now = new Date()) {
+  const h = now.getHours(), y = now.getFullYear(), root = document.documentElement.dataset;
+  const south = new Date(y, 0, 1).getTimezoneOffset() < new Date(y, 6, 1).getTimezoneOffset();
+  root.time = h < 5 || h >= 20 ? "night" : h < 10 ? "morning" : h < 17 ? "day" : "evening";
+  root.season = ["winter", "spring", "summer", "autumn"][Math.floor(((now.getMonth() + 1 + (south ? 6 : 0)) % 12) / 3)];
+}
+
+/** The day after this week ends. */
+function nextWeek(b) {
+  const d = new Date(b.spending.periods[0].to + "T12:00:00");
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString("en-US", { weekday: "long" });
+}
+
 function hero(b) {
   const w = thisWeek(b), price = w ? S.price : 0;
   const start = w ? w.start : b.left_week_cents, spent = (w ? w.spent : 0) + price;
   const left = start - spent, over = !!w && left < 0;
   $("hero-h").textContent = !w ? "Left each week" : `${over ? "Over" : "Left"} this week${price ? " with this" : ""}`;
   $("left").classList.toggle("bad", over);
+  document.querySelector("#out .scene").dataset.mood = w ? mood(start, left) : "happy";
   roll(left);
   $("meter").hidden = !w;
   if (w) {
@@ -47,7 +66,11 @@ function hero(b) {
     $("meter-spent").textContent = `${exact(spent)} ${price ? "with this" : "spent"}`;
     $("meter-of").textContent = `of ${floor(start)}`;
   }
-  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.` : "");
+  // The last day has the week's own number, and an over week has nothing to share out.
+  const end = w && b.spending.periods[0].to, days = w ? Math.round((new Date(end + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5) + 1 : 0;
+  $("per-day").hidden = !(left >= 100 && days > 1);
+  $("per-day").textContent = $("per-day").hidden ? "" : `${floor(left / days)} a day through ${new Date(end + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })}`;
+  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.${over ? ` The next week starts ${nextWeek(b)}.` : ""}` : "");
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
   if (w) $("try-out").textContent = tryText(b, w);
@@ -98,9 +121,9 @@ function pot(b) {
   const share = b.week ? b.week.share_cents : 0;
   if (!line.hidden) {
     line.replaceChildren(...(z.peak_since
-      ? [el("b", { text: `Peak since ${day(z.peak_since)}: ` }), `${floor(z.pot_cents)} extra is in the pot. Weeks stay on the usual check.`]
+      ? [el("b", { text: `Peak since ${day(z.peak_since)}: ` }), `${floor(z.pot_cents)} of extra pay is in the pot. Weeks stay on the usual check.`]
       : share ? [el("b", { text: `${dollars(share)} of this is from the pot. ` }), `${floor(z.pot_cents)} is left in it.`]
-      : [el("b", { text: "The pot: " }), `${floor(z.pot_cents)}, none of it in this week's number.`]));
+      : [el("b", { text: "The pot: " }), `${floor(z.pot_cents)} of extra pay, kept for smaller weeks. This week's number leaves it out.`]));
   }
   const to = day(z.spread_to);
   $("pot-week").textContent = z.weekly_cents ? `${dollars(z.weekly_cents)} a week` : z.pot_cents ? "Nothing a week yet" : "Empty";
@@ -132,7 +155,6 @@ function recap(b) {
     const [name, x] = [...all].map((n) => [n, (now[n] || 0) - (was.categories[n] || 0)]).sort((a, z) => Math.abs(z[1]) - Math.abs(a[1]))[0] || [];
     if (x) rows.push(["Biggest change", name, `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"}`]);
   }
-  rows.push(["This week", floor(b.week.left_cents), "to start with"]);
   $("recap-rows").replaceChildren(...rows.map(([k, v, tag]) => el("div", {}, el("dt", { text: k }), el("dd", {}, el("b", { text: v }), tag ? el("span", { class: "tag", text: tag }) : null))));
   $("recap-done").onclick = () => { kept("recap", s.periods[0].from); $("recap").hidden = true; $("main").focus({ preventScroll: true }); };
 }
@@ -150,11 +172,17 @@ function priceBox(redraw) {
 function payday(b) {
   const p = b.payday, box = $("payday");
   box.hidden = !p;
+  const short = !!p && today() < p.date && p.left_cents < 0;
+  $("short").hidden = !short;
+  const due = short ? p.balance_cents - p.left_cents : 0;
+  if (short) $("short").textContent = p.balance_cents < 0
+    ? `${p.balance_name} is ${exact(-p.balance_cents)} below zero${due > 0 ? `, and ${exact(due)} of bills come out before the ${day(p.date)} paycheck` : ""}.`
+    : `${p.balance_name} is ${exact(-p.left_cents)} short of the bills due before the ${day(p.date)} paycheck.`;
   if (!p) return;
   const check = `${day(p.date)} paycheck`, have = `${exact(p.balance_cents)} in ${p.balance_name}`;
   if (today() >= p.date) return void box.replaceChildren(el("b", { text: `${check}: ` }), `not in the bank data yet. ${have} on ${day(p.read)}.`);
   const bills = p.bills.map((x) => `${x.line} ${exact(x.cents)}`);
-  const sum = !bills.length ? `${have}, no dated bills before it.`
+  const sum = !bills.length ? `${have}, no bills with a date before it.`
     : `${have}, minus ${names(bills)}, ${p.left_cents < 0 ? `is ${exact(-p.left_cents)} short` : `leaves ${exact(p.left_cents)}`}.`;
   box.replaceChildren(el("b", { text: `Until the ${check}: ` }), sum,
     p.undated.length ? el("span", { class: "tag line", text: `Also coming, no date set: ${names(p.undated.map((x) => `${x.line} ${exact(x.cents)}`))}.` }) : "");
@@ -163,6 +191,7 @@ function payday(b) {
 
 function balances(b) {
   $("balances").replaceChildren(...b.balances.map((x) =>
-    el("div", {}, el("dt", {}, `${x.name} `, x.as_of || b.balances_as_of ? el("span", { class: "tag", text: day(x.as_of || b.balances_as_of) }) : ""), el("dd", { text: exact(x.cents) + (x.kind === "card" ? " owed" : "") }))));
+    el("div", {}, el("dt", {}, `${x.name} `, x.as_of || b.balances_as_of ? el("span", { class: "tag", text: day(x.as_of || b.balances_as_of) }) : ""), el("dd", { text: exact(x.cents) + (x.kind === "card" ? " owed" : "") }))),
+    ...(b.owed_cents > 0 ? [el("div", {}, el("dt", { text: "Owed to you" }), el("dd", { text: exact(b.owed_cents) }))] : []));
   $("bal-date").textContent = b.balances.length ? "" : "No balances yet.";
 }

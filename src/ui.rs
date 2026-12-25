@@ -96,15 +96,21 @@ impl App {
                 ..api(200, json!({ "closed": true }))
             };
         }
-        match store::load(&self.dir).and_then(|b| Ok((b, spend::load(&self.dir)?))) {
-            Ok((b, s)) => {
+        match store::load(&self.dir).and_then(|b| Ok((b, spend::load(&self.dir)?, store::owed(&self.dir)?))) {
+            Ok((b, s, owed)) => {
                 let today = chrono::Local::now().date_naive();
                 // Nothing saved yet: a made-up budget to look around in. It is not written anywhere.
                 let sample = b.is_none() && s == spend::Spending::default();
                 let budget = if sample {
-                    Some(model::page(&model::sample(today), &spend::sample(today), today))
+                    Some(model::View {
+                        owed_cents: 4_000,
+                        ..model::page(&model::sample(today), &spend::sample(today), today)
+                    })
                 } else {
-                    b.map(|b| model::page(&b, &s, today))
+                    b.map(|b| model::View {
+                        owed_cents: owed,
+                        ..model::page(&b, &s, today)
+                    })
                 };
                 api(
                     200,

@@ -8,6 +8,15 @@ const WAIT_MS = 5000;
 self.addEventListener("install", (e) => e.waitUntil(caches.open("budget-peek").then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
+// The alert carries no numbers, so these are the only words it can show.
+self.addEventListener("push", (e) => e.waitUntil(self.registration.showNotification("Budget", {
+  body: "The bills before the next paycheck are more than what is in the account.", tag: "budget-short", icon: "/icon-180.png",
+})));
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((w) => (w.length ? w[0].focus() : self.clients.openWindow("/"))));
+});
+
 self.addEventListener("fetch", (e) => {
   const { origin, pathname } = new URL(e.request.url);
   if (e.request.method !== "GET" || origin !== location.origin || !FILES.includes(pathname)) return;

@@ -17,10 +17,16 @@ or month before, and which bills come out before the next paycheck.
 
 ## What it does
 
-- **If I buy this.** Type a price and see the week's number before spending it.
-- **A recap each week.** Last week's total, the biggest change, and the new week's amount, on one card.
+- **What is left, for the week and for each day.** With **If I buy this**, type a price and see both before spending it.
+- **A recap each week.** Last week's total and the biggest change, on one card.
 - **Uneven pay.** Weeks plan on the usual check, and the extra from busy months goes into [a pot](#pay-that-changes-with-the-season).
-- **Spending by week, day and category.** Tap a bar for its purchases, or swipe between weeks on a phone.
+- **Spending by week, day and category.** Tap a bar for its purchases, or swipe between weeks on a phone. New ones since
+  the last visit are marked, and a search finds any store with its total.
+- **A pig with moods.** Happy with money left, worried when it runs low, half asleep once the week is over. Its sky
+  follows your clock and the season.
+- **Subscriptions.** Each one with its price and last charge, and which are new or cost more than last month.
+- **A notice before payday.** It shows when the balance will not cover the dated bills. The web copy can also send it to
+  a phone, [with no amounts in it](docs/WEB-COPY.md#a-phone-alert).
 - **Hide amounts.** One tap covers every amount when someone is nearby.
 
 ## Why this one
@@ -64,7 +70,9 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek pay add 2027-01-08 700` | add a paycheck; `--weeks 2` when it covers two |
 | `peek line set phone --amount 45 --due 2027-03-08` | add or change a bill |
 | `peek balance set checking 640` | set a balance |
+| `peek owed 40` | what others owe you, as one total beside the balances; `0` takes it off |
 | `peek try 60` | what a purchase would leave |
+| `peek alerts on` | a phone notification, with no amounts, when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
 | `peek undo` | put the previous budget back |
 
