@@ -149,7 +149,9 @@ pub fn sort(dir: &Path, m: &Move, lines: &[&str]) -> Result<(), String> {
         .unwrap_or_default();
     apply(&mut s, m, lines)?;
     // The line comes first: a change that cannot be noted is not made.
-    let which = if m.always { "every one from this store" } else { "only this one" };
+    // A hidden store moves one purchase at a time, also when every one was asked for.
+    let wide = s.rules.last().is_some_and(|r| r.from.is_none());
+    let which = if wide { "every one from this store" } else { "only this one" };
     note(
         dir,
         &format!(

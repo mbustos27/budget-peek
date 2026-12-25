@@ -6,6 +6,7 @@ mod guess;
 mod list;
 mod model;
 mod moves;
+mod prices;
 mod push;
 mod seal;
 mod season;
@@ -46,6 +47,10 @@ fn shopping(dir: &std::path::Path, to: Option<ListCmd>) -> Result<String, String
         Some(ListCmd::Uncheck { item }) => change(&item, &|x| x.done = false)?,
         Some(ListCmd::Price { item, price }) => change(&item, &|x| x.cents = Some(price).filter(|c| *c != 0))?,
         Some(ListCmd::Remove { item }) => change(&item, &|x| x.gone = true)?,
+        Some(ListCmd::Prices { file }) => {
+            let n = prices::import(dir, &file, chrono::Local::now().date_naive())?;
+            return Ok(format!("Prices loaded for {n} {}.", if n == 1 { "item" } else { "items" }));
+        }
         Some(ListCmd::Clear) => {
             let got = all.iter().filter(|x| x.done).cloned();
             list::put(dir, got.map(|x| list::Item { gone: true, ..x }).collect(), list::now())?
@@ -268,6 +273,10 @@ enum ListCmd {
     },
     /// Remove every checked item.
     Clear,
+    /// Load what the items cost at different stores, from a JSON file. docs/PRICES.md shows its shape. No store is asked.
+    Prices {
+        file: std::path::PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1090,7 +1099,9 @@ fn run(cmd: Cmd) -> Result<(), String> {
             std::fs::create_dir_all(out.join("files")).map_err(fail)?;
             let s = spend::load(&dir)?;
             let sorts = (moves::enabled(&dir) && s.through.is_some()).then(|| sort::categories(&s, &b.covered()));
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list::load(&dir)?, "budget": page(&dir, &b, today)? });
+            let list = list::load(&dir)?;
+            let prices = prices::load(&dir, &list)?;
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;

@@ -1,0 +1,138 @@
+//! What each thing on the shopping list costs at different stores. The prices come from a file that another tool or a
+//! person wrote: this program asks no store. Each one keeps the day it was seen.
+
+use crate::{list, store};
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+const FILE: &str = "prices.json";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Offer {
+    pub store: String,
+    /// What the store calls it, with the size.
+    #[serde(default)]
+    pub title: String,
+    pub cents: i64,
+    /// How much is in it in all, so a pack of two 13.5 fl oz bottles is 27.
+    #[serde(default)]
+    pub size: Option<f64>,
+    #[serde(default)]
+    pub unit: String,
+    #[serde(default)]
+    pub url: String,
+    /// Such as "with the store's card".
+    #[serde(default)]
+    pub note: String,
+    /// The day the price was seen.
+    pub on: NaiveDate,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Found {
+    /// An item on the list: its name, or a part only it has.
+    item: String,
+    offers: Vec<Offer>,
+}
+
+type Prices = BTreeMap<String, Vec<Offer>>;
+
+/// The prices of what is on the list now, by the item's id.
+pub fn load(dir: &Path, list: &[list::Item]) -> Result<Prices, String> {
+    let mut all: Prices = store::read_json(&dir.join(FILE))?.unwrap_or_default();
+    all.retain(|id, o| !o.is_empty() && list.iter().any(|x| x.id == *id));
+    Ok(all)
+}
+
+fn check(o: &Offer, today: NaiveDate) -> Result<(), String> {
+    let wrong = |what: &str| Err(format!("A price from \"{}\" {what}", o.store));
+    if o.store.trim().is_empty() || [&o.store, &o.title, &o.note, &o.unit].iter().any(|t| t.chars().count() > 160) {
+        return wrong("needs a store, and texts of up to 160 letters.");
+    }
+    if !(1..10_000_000).contains(&o.cents) {
+        return wrong("is not above $0 and under $100,000.");
+    }
+    if o.size.is_some_and(|s| !(s > 0.0 && s < 1e6)) || o.size.is_some() == o.unit.trim().is_empty() {
+        return wrong("needs both a size above 0 and its unit, or neither.");
+    }
+    if !o.url.is_empty() && !o.url.starts_with("https://") {
+        return wrong("has a link that does not start with https://.");
+    }
+    if o.on > today {
+        return wrong("was seen on a day that has not come yet.");
+    }
+    Ok(())
+}
+
+/// Takes the file's prices in place of the ones each of its items had. Any mistake refuses the whole file.
+pub fn import(dir: &Path, file: &Path, today: NaiveDate) -> Result<usize, String> {
+    let found: Vec<Found> = store::read_json(file)?.ok_or_else(|| format!("{} is not there.", file.display()))?;
+    let list = list::load(dir)?;
+    let mut all = load(dir, &list)?;
+    for f in &found {
+        f.offers.iter().try_for_each(|o| check(o, today))?;
+        all.insert(list::find(&list, &f.item)?.id, f.offers.clone());
+    }
+    store::write_json(&dir.join(FILE), &all)?;
+    Ok(found.len())
+}
+
+/// Made-up prices for the window's first look around.
+pub fn sample(today: NaiveDate) -> Prices {
+    let offer = |store: &str, cents, size| Offer {
+        store: store.into(),
+        title: format!("Dish soap, {size} fl oz"),
+        cents,
+        size: Some(size),
+        unit: "fl oz".into(),
+        url: String::new(),
+        note: String::new(),
+        on: today,
+    };
+    BTreeMap::from([(
+        "sample-1".into(),
+        vec![offer("Corner Market", 449, 18.0), offer("Big Box", 699, 38.0)],
+    )])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prices_follow_their_item_and_a_mistake_changes_nothing() {
+        let dir = std::env::temp_dir().join(format!("budget-peek-prices-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        list::add(&dir, "Dish soap", None).unwrap();
+        list::add(&dir, "Rice", None).unwrap();
+        let day = |s: &str| s.parse::<NaiveDate>().unwrap();
+        let f = dir.join("in.json");
+        let go = |text: &str| {
+            std::fs::write(&f, text).unwrap();
+            import(&dir, &f, day("2027-01-05"))
+        };
+        let shown = || load(&dir, &list::load(&dir).unwrap()).unwrap();
+        let good = r#"[{"item":"soap","offers":[{"store":"Big Box","cents":699,"size":38,"unit":"fl oz","url":"https://shop.example/1","on":"2027-01-04"}]}]"#;
+        assert_eq!(go(good).unwrap(), 1);
+        assert_eq!(shown().values().next().unwrap()[0].cents, 699);
+        for (from, to) in [
+            ("https://", "javascript:"),
+            ("\"size\":38,", ""),
+            ("\"size\":38", "\"size\":0"),
+            ("2027-01-04", "2027-01-06"),
+            ("699", "0"),
+            ("\"soap\"", "\"tea\""),
+        ] {
+            assert!(go(&good.replace(from, to)).is_err(), "{to}");
+        }
+        assert_eq!(shown().len(), 1);
+        let soap = list::find(&list::load(&dir).unwrap(), "soap").unwrap();
+        list::put(&dir, vec![list::Item { gone: true, ..soap }], list::now()).unwrap();
+        assert!(shown().is_empty(), "the item is off the list");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

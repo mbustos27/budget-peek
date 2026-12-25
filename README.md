@@ -78,6 +78,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek alerts on` | a phone notification, with no amounts, the day before a bill and when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
 | `peek list add "Dish soap" --price 4.49` | put something on the shopping list; `check`, `price`, `remove` and `clear` change it, `peek list` prints it |
+| `peek list prices FILE` | load what the items cost at different stores; the page puts the lowest per ounce first ([the file](docs/PRICES.md)) |
 | `peek backup FOLDER` | copy the budget into a new dated folder, on another drive for example |
 | `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 

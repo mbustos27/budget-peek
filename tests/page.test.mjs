@@ -251,6 +251,17 @@ test("the shopping list shows a change at once, takes back one that fails, and t
   assert.equal(see("list-sum").textContent, "$70 for 1 of 2. Nothing is left this week.", "the week was over before the list");
 });
 
+test("an item's stores are lowest per ounce first, or lowest price when a size is missing", () => {
+  const { run, see } = page("2026-12-20T09:00:00"), id = "a";
+  const offer = (store, cents, size, unit = "fl oz") => ({ store, title: "", cents, size, unit: size ? unit : "", url: "javascript:x", note: "", on: "2026-12-19" });
+  const show = (...o) => { run("S.view = v; shopping(v.budget)", { budget: { spending: null }, list: [{ id, name: "Soap", cents: null, done: false, at: 1 }], prices: { [id]: o } }); return see("list").textContent; };
+  assert.match(show(offer("Small", 449, 18), offer("Big", 699, 38)), /Lowest: Big, \$0\.18 per fl ozBigLowestseen Dec 19\$6\.99\$0\.18 per fl ozUseSmallseen/);
+  assert.match(show(offer("Big", 699, 38), offer("Small", 449, null)), /Lowest: Small, \$4\.49Small/, "no size, so no price per ounce to compare");
+  assert.match(show(offer("Big", 699, 38), offer("Small", 449, 1, "lb")), /Lowest: Small, \$4\.49Small/, "different units");
+  assert.match(show(offer("Bulk", 199, 100)), /^Soap×Bulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUse$/);
+  assert.equal(show(), "Soap×");
+});
+
 test("a change sent or taken back while the waiting list loads counts once", async () => {
   const { run, see } = page(), made = (id, at, category) => ({ id, at, move: { date: "2026-12-24", name: "Store", cents: 500, category, always: false } });
   run("globalThis.repaint = () => {}; globalThis.budgetPeekSend = { send: async () => ({}) }; S.view = { budget: {} }");

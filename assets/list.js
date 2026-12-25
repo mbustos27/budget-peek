@@ -28,11 +28,41 @@ function shopping(b) {
   $("list-clear").hidden = !can || !done.length;
 }
 
+/** What a store asks for one ounce, or whatever the item is measured in. */
+const per = (o) => (o.size ? o.cents / o.size : null);
+const tiniest = fmt(3);
+const each = (o) => `${(per(o) < 10 ? tiniest : F2).format(per(o) / 100)} per ${o.unit}`;
+
+/** An item's prices, the best one first. Sizes compare only in the same unit; without them the lowest price is the best. */
+function offers(x) {
+  const all = ((S.view.prices || {})[x.id] || []), unit = (all.find((o) => o.size) || {}).unit, alike = !!unit && all.every((o) => o.size && o.unit === unit);
+  return { alike, all: [...all].sort((a, b) => (alike ? per(a) - per(b) : 0) || a.cents - b.cents) };
+}
+
+/** The stores under an item, open until it is closed again. */
+function compare(x, can) {
+  const { alike, all } = offers(x);
+  if (!all.length || x.done) return null;
+  const best = all[0], d = el("details", { class: "stores" });
+  d.append(el("summary", {}, el("span", { text: all.length > 1 ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
+  d.append(el("ul", {}, ...all.map((o, i) => {
+    const shop = /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: o.store }) : el("b", { text: o.store });
+    const use = el("button", { type: "button", class: "quiet", "aria-label": `Use the price from ${o.store}`, text: "Use" });
+    use.addEventListener("click", () => change([{ ...x, cents: o.cents }], `${x.name} counts as ${exact(o.cents)}.`));
+    return el("li", {}, el("div", {}, shop, i || all.length < 2 ? null : el("span", { class: "new", text: "Lowest" }),
+      el("span", { class: "tag", text: [o.title, o.note, `seen ${day(o.on)}`].filter(Boolean).join(", ") })),
+    el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), can && !S.hide && o.cents !== x.cents ? use : el("span"));
+  })));
+  d.open = S.compare.has(x.id);
+  d.addEventListener("toggle", () => S.compare[d.open ? "add" : "delete"](x.id));
+  return d;
+}
+
 function row(x, can) {
   const box = el("input", { type: "checkbox", ...(x.done ? { checked: "" } : {}), ...(can ? {} : { disabled: "" }) });
   box.addEventListener("change", () => change([{ ...x, done: box.checked }], ""));
   const name = el("label", {}, box, el("span", { text: x.name }));
-  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can ? off(x) : null);
+  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can ? off(x) : null, compare(x, can));
   const was = x.cents ? (x.cents / 100).toFixed(2) : "";
   const cost = el("input", { inputmode: "decimal", autocomplete: "off", placeholder: "$", "aria-label": `Price of ${x.name}`, "data-was": was });
   cost.value = was;
@@ -43,7 +73,7 @@ function row(x, can) {
     change([{ ...x, cents: cents || null }], "");
   });
   cost.addEventListener("keydown", (e) => { if (e.key === "Enter") cost.blur(); if (e.key === "Escape") { cost.value = was; cost.blur(); } });
-  return el("li", {}, name, cost, off(x));
+  return el("li", {}, name, cost, off(x), compare(x, can));
 }
 
 function off(x) {

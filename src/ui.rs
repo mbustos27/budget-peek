@@ -5,7 +5,7 @@
 //! - the one thing it writes is which category a purchase is in, and only with this window's own Origin;
 //!   numbers change through the command line. The page places everything with textContent.
 
-use crate::{list, model, sort, spend, store};
+use crate::{list, model, prices, sort, spend, store};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
@@ -150,6 +150,12 @@ impl App {
                     .as_ref()
                     .filter(|_| s.through.is_some() && sort::enabled(&self.dir))
                     .map(|b| sort::categories(&s, &b.covered()));
+                let list = if sample { list::sample() } else { list };
+                let prices = if sample {
+                    prices::sample(today)
+                } else {
+                    prices::load(&self.dir, &list).unwrap_or_default()
+                };
                 let budget = if sample {
                     Some(model::View {
                         owed_cents: 4_000,
@@ -163,7 +169,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "list": if sample { list::sample() } else { list }, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "prices": prices, "list": list, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),

@@ -116,6 +116,8 @@ function sorter(x, kids) {
     pick.addEventListener("change", () => { said.textContent = ""; same(); });
     one.addEventListener("click", go(false));
     all.addEventListener("click", go(true));
+    // A name that is only a category says nothing about the store, so there is no "every one" to move.
+    all.hidden = x.name === "Private" || sorts().includes(x.name);
     same();
     // A change that still waits for the computer can be taken back from its own row, also after the page was closed.
     const undo = left ? [el("button", { type: "button", class: "quiet", text: "Take it back" })] : [];
