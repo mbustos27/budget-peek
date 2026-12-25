@@ -165,14 +165,59 @@ function draw(v) {
 }
 
 function paint(b) {
+  b = sorted(b);
   hero(b); pot(b); payday(b); recap(b); balances(b); shopping(b); spending(b); month(b); soon(b);
 }
 
 /** The categories a tapped purchase can go to. Null where the page cannot change anything. */
 const sorts = () => (S.view && !S.view.sample && S.view.sorts) || null;
 
-/** On the web copy a change waits for the computer that makes the budget. Until then its row says where it goes. */
-const waits = (x) => S.waiting.findLast(({ move: m }) => m.name === x.name && (m.always || (m.date === x.date && m.cents === x.cents)));
+/** A hidden store shows a category, or "Private", in place of its name. That name stands for several stores. */
+const nameless = (x) => x.name === "Private" || (sorts() || []).includes(x.name);
+
+/** On the web copy a change waits for the computer that makes the budget. This finds the one that waits for a purchase. */
+const waits = (x) => S.waiting.findLast(({ move: m }) => m.name === x.name && ((m.always && !nameless(x)) || (m.date === x.date && m.cents === x.cents)));
+
+/** The budget with the waiting changes made, so the page counts them before the computer does. Same sums as spend.rs. */
+function sorted(b) {
+  if (!S.waiting.length || !b.spending) return b;
+  const v = JSON.parse(JSON.stringify(b)), s = v.spending, all = [...s.periods, ...s.weeks];
+  const bills = new Set(all.flatMap((p) => p.purchases).filter((x) => x.covered).map((x) => x.category.toLowerCase()));
+  for (const l of v.lines || []) if (l.category) bills.add(l.category.toLowerCase());
+  const group = (rows, of) => rows.reduce((m, x) => m.set(of(x), [...(m.get(of(x)) || []), x]), new Map());
+  const sum = (rows) => rows.reduce((n, x) => n + x.cents, 0), most = (a, z) => z.cents - a.cents || (a.name < z.name ? -1 : 1);
+  const moved = new Map();
+  for (const p of all) {
+    let changed = false;
+    for (const x of p.purchases) {
+      const w = waits(x);
+      if (!w || w.move.category === x.category) continue;
+      const old = { ...x };
+      x.category = w.move.category;
+      x.covered = bills.has(x.category.toLowerCase());
+      changed = true;
+      // The two months hold every purchase once, for the comparisons below.
+      if (p === s.periods[2] || p === s.periods[3]) moved.set(x, old);
+    }
+    if (!changed) continue;
+    const daily = p.purchases.filter((x) => !x.covered);
+    p.everyday_cents = sum(daily);
+    p.covered_cents = sum(p.purchases) - p.everyday_cents;
+    p.days = p.days.map((_, i) => { const d = new Date(p.from + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); return sum(daily.filter((x) => x.date === d.toISOString().slice(0, 10))); });
+    p.categories = [...group(p.purchases, (x) => x.category)].map(([name, rows]) => ({
+      name, cents: sum(rows), covered: rows[0].covered,
+      merchants: [...group(rows, (x) => x.name)].map(([n, r]) => ({ name: n, cents: sum(r), count: r.length })).sort(most),
+    })).sort((a, z) => a.covered - z.covered || most(a, z));
+  }
+  for (const p of all) for (const [x, old] of moved) {
+    const w = p.before;
+    if (!w || x.date < w.from || x.date > w.to) continue;
+    w.everyday_cents += (old.covered ? 0 : -x.cents) + (x.covered ? 0 : x.cents);
+    w.categories[old.category] = (w.categories[old.category] || 0) - x.cents;
+    w.categories[x.category] = (w.categories[x.category] || 0) + x.cents;
+  }
+  return v;
+}
 
 /** Adds what the host still holds. One sent or taken back while that list was on its way counts once, as it is now. */
 function joined(all) {
@@ -192,7 +237,7 @@ async function takeBack(it) {
 function repaint() {
   const back = keepFocus();
   S.sorting = null;
-  spending(S.view.budget);
+  paint(S.view.budget);
   back();
 }
 
@@ -213,7 +258,7 @@ async function leave(body, said) {
 
 /** Sends one move, or its undo, and shows the page with it. */
 async function move(path, body, said) {
-  if (globalThis.budgetPeekSend) return leave(body, `${calm(body.name)} goes in ${body.category} with the next update.`);
+  if (globalThis.budgetPeekSend) return leave(body, `${calm(body.name)} is in ${body.category}.`);
   await api("POST", path, body);
   S.sorting = null;
   await refresh();
@@ -261,7 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
   settings.addEventListener("click", (e) => { if (e.target === settings) settings.close(); });
   for (const k of ["theme", "size"]) $("pref-" + k).addEventListener("change", (e) => { localStorage.setItem("budget-peek." + k, e.target.value); applyPrefs(); });
   listBox();
-  priceBox(() => { if (S.view && S.view.budget) hero(S.view.budget); });
+  priceBox(() => { if (S.view && S.view.budget) hero(sorted(S.view.budget)); });
   const hide = (on) => {
     S.hide = on;
     $("hide-word").textContent = on ? "Show" : "Hide";

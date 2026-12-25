@@ -117,7 +117,7 @@ async function change(items, text, undo) {
 
 function relist() {
   const back = keepFocus();
-  shopping(S.view.budget);
+  shopping(sorted(S.view.budget));
   back();
 }
 

@@ -30,7 +30,7 @@ reads its token and names from the environment (listed at the top of the file).
 
 Off at first. When it is on, a tap on a purchase on the web copy can move it to another category. The page encrypts the
 change with your key and leaves it in a Cloudflare KV namespace. Your computer collects it, makes the change and removes
-it, so the numbers follow with the next update. Until then the purchase says where it goes.
+it, so the numbers follow with the next update. Until then the page on the phone counts the change by itself.
 
 1. In Cloudflare, make a KV namespace and add it to the Worker as a binding named `MOVES`.
 2. Give the upload token **Account, Workers KV Storage, Edit** as well. That covers all KV storage in the account.

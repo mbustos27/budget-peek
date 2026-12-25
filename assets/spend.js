@@ -117,7 +117,7 @@ function sorter(x, kids) {
     one.addEventListener("click", go(false));
     all.addEventListener("click", go(true));
     // A name that is only a category says nothing about the store, so there is no "every one" to move.
-    all.hidden = x.name === "Private" || sorts().includes(x.name);
+    all.hidden = nameless(x);
     same();
     // A change that still waits for the computer can be taken back from its own row, also after the page was closed.
     const undo = left ? [el("button", { type: "button", class: "quiet", text: "Take it back" })] : [];
@@ -148,8 +148,7 @@ function dayChart(p, s) {
   const fresh = (x) => !!S.since && !!x.seen && x.seen > S.since;
   const rows = (a, none, when) => capped($("day-list"), a.map((x) => {
     const tag = [when ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : ""].filter(Boolean).join(", ");
-    const to = waits(x);
-    const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(to ? to.move.category : x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null, ...(to ? [" ", el("span", { class: "tag", text: `to ${to.move.category} with the next update` })] : [])), el("span", { class: "num", text: exact(x.cents) })];
+    const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) })];
     return sorts() ? el("li", { class: "sortable" }, sorter(x, kids)) : el("li", { class: "buy" }, ...kids);
   }), when ? 3 : 4, none);
   /** Purchases by store or category, in both months the page has. Emptying the box or Escape goes back. */

@@ -240,3 +240,36 @@ test("a change made on the phone reaches the budget, and one taken back does not
   run("sorting", "off", "--phone");
   assert.equal((await open()).sorts, null);
 });
+
+test("a sort shows on the phone at once with the same numbers the computer gets to later", async () => {
+  const home = join(dir, "same"), run = (...a) => execFileSync(exe, a, { env: { ...process.env, BUDGET_PEEK_HOME: home }, encoding: "utf8" });
+  run("init");
+  run("sorting", "on", "--phone");
+  const sent = [], h = vm.createContext({ crypto, atob, btoa, TextEncoder, TextDecoder, Uint8Array, AbortSignal, fetch: async (_, o) => { sent.push(o.body); return new Response("{}"); } });
+  vm.runInContext(readFileSync(join(dir, "out/files/hosted.js"), "utf8"), h);
+  Object.assign(h, { k: run("key").trim(), salt: btoa("0123456789abcdef") });
+  const phone = await vm.runInContext("importKey(k).then((raw) => sender(raw, salt))", h);
+  const show = () => JSON.parse(run("show", "--json")), first = show(), bare = () => ({ hidden: false, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, style: { setProperty() {} }, addEventListener() {}, append() {}, replaceChildren() {}, setAttribute() {} });
+  const c = vm.createContext({ Intl, document: { getElementById: bare, createElement: bare, addEventListener() {}, documentElement: bare() }, matchMedia: () => ({ matches: true }), localStorage: { getItem: () => null, setItem() {} } });
+  for (const f of ["base", "top", "spend", "list", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
+  const buys = (b) => b.spending.periods[2].purchases.concat(b.spending.periods[3].purchases), covered = buys(first).find((x) => x.covered), daily = buys(first).filter((x) => !x.covered);
+  const names = [...new Set(daily.map((x) => x.name))], often = names.sort((a, z) => daily.filter((x) => x.name === z).length - daily.filter((x) => x.name === a).length)[0];
+  const x = daily.find((y) => y.name === often), one = daily.find((y) => y.name !== often), other = daily.find((y) => y.category !== x.category).category;
+  const cases = [[x, other, true], [one, covered.category, false], [covered, x.category, false]];
+  c.S_ = { first, waiting: [] };
+  let at = 0;
+  for (const [y, category, always] of cases) {
+    const m = { date: y.date, name: y.name, cents: y.cents, category, always };
+    c.S_.waiting.push({ id: String(++at), at, move: m });
+    const now = JSON.parse(vm.runInContext("S.view = { sorts: ['Nothing'] }; S.waiting = S_.waiting; JSON.stringify(sorted(S_.first).spending)", c));
+    await phone.send({ move: m });
+    writeFileSync(join(home, "m.json"), JSON.stringify(sent.splice(0)));
+    assert.match(run("moves", join(home, "m.json")), /goes in/);
+    const later = show().spending;
+    assert.notDeepEqual(now, first.spending);
+    for (const part of ["periods", "weeks"]) now[part].forEach((p, i) => {
+      const drop = (q) => JSON.parse(JSON.stringify({ ...q, before: q.before && { ...q.before, categories: Object.fromEntries(Object.entries(q.before.categories).filter(([, n]) => n).sort()) } }));
+      assert.deepEqual(drop(p), drop(later[part][i]), `${part} ${i}, ${m.name} to ${category}`);
+    });
+  }
+});
