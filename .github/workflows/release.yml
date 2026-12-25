@@ -23,7 +23,7 @@ jobs:
       - run: cargo test --locked --release
       - run: cargo build --locked --release
       - run: |
-          mkdir out && cp target/release/peek* LICENSE out/ && rm -f out/*.d out/*.pdb && cd out
+          mkdir out && cp target/release/peek* LICENSE THIRD-PARTY.md out/ && rm -f out/*.d out/*.pdb && cd out
           if [ "$RUNNER_OS" = Windows ]; then 7z a "../${{ matrix.file }}" .; else tar czf "../${{ matrix.file }}" .; fi
       - uses: actions/upload-artifact@v7
         with:

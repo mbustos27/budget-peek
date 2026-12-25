@@ -69,7 +69,7 @@ pub fn categories(s: &Spending, lines: &[&str]) -> Vec<String> {
 }
 
 /// The start of a bank's name for a store, up to the first word that changes from one purchase to the next.
-fn store_text(merchant: &str) -> Option<String> {
+pub(crate) fn store_text(merchant: &str) -> Option<String> {
     let steady = |w: &&str| w.chars().filter(char::is_ascii_digit).count() < 4;
     let words: Vec<&str> = merchant.split_whitespace().take_while(steady).collect();
     // Taken from the name itself, so double spaces inside it still match.

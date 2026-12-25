@@ -10,6 +10,7 @@ mod season;
 mod sort;
 mod spend;
 mod store;
+mod stores;
 mod ui;
 
 use chrono::NaiveDate;
@@ -244,6 +245,15 @@ enum SpendCmd {
     Unrule { text: String },
     /// List the rules.
     Rules,
+    /// Print the stores without a category, and what the built-in list of store names says about each. Works offline.
+    Guess {
+        /// Make a rule for each one the list is clear about. `peek spend undo` takes them back.
+        #[arg(long)]
+        save: bool,
+        /// Print them as JSON, for a program that sorts the rest.
+        #[arg(long, conflicts_with = "save")]
+        json: bool,
+    },
     /// Set the first day of the spending week, such as fri.
     WeekStart { day: chrono::Weekday },
     /// Go back to the purchases and rules before the last change. A second undo goes forward again.
@@ -881,6 +891,29 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
         SpendCmd::WeekStart { day } => {
             s.week_start = day;
             format!("The spending week starts on {day}.")
+        }
+        SpendCmd::Guess { save, json } => {
+            let budget = store::load(dir)?;
+            let lines = budget.as_ref().map(|b| b.covered()).unwrap_or_default();
+            let new = stores::new(&s, &lines);
+            if json {
+                return serde_json::to_string_pretty(&new).map_err(|e| e.to_string());
+            }
+            if new.is_empty() {
+                return Ok("Every store has a category.".into());
+            }
+            let clear = new.iter().filter(|x| x.category.is_some()).count();
+            let rows = new.iter().map(|x| match (&x.category, x.store) {
+                (Some(c), Some(st)) => format!("{}: {} ({c})", x.text, st.name),
+                (_, Some(st)) => format!("{}: {}, which can be {}", x.text, st.name, st.kinds.join(" or ")),
+                _ => format!("{}: not in the list", x.text),
+            });
+            let said = rows.collect::<Vec<_>>().join("\n");
+            if !save || clear == 0 {
+                return Ok(said);
+            }
+            let n = stores::save(&mut s, &new);
+            format!("{said}\nSorted {n} of {}. `peek spend undo` takes it back.", new.len())
         }
         SpendCmd::Undo => {
             let old = spend::previous(dir)?;

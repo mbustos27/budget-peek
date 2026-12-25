@@ -107,6 +107,8 @@ peek season set --usual 780 --line 1100
   the rule is set again with `--public`. With `--as "Other"` it shows that name instead of "Private".
 - `--from 2026-01-05 --to 2026-01-09` limits a rule to those days, and it then beats a rule without dates.
 - `peek line set phone --category Phone` marks a category as already paid for by a budget line.
+- `peek spend guess` looks up stores without a category in a built-in list of US store names, offline. `--save` sorts the
+  ones it is clear about into your own categories.
 - `peek sorting on` lets a tap on a purchase move it to another category, in the window on this computer only, with an
   undo. `sort.log` in the data folder has a line for each move, and `peek sorting off` turns it off. The web copy can do it
   [from a phone](docs/WEB-COPY.md#sorting-from-the-phone) too.
@@ -141,4 +143,4 @@ cargo build --release && node --test tests/*.test.mjs
 ## Not affiliated
 
 This project is not affiliated with, or endorsed by, SimpleFIN, Cloudflare, Plaid, Teller or any bank named here. It
-shows numbers and gives no financial advice. [MIT license](LICENSE).
+shows numbers and gives no financial advice. [MIT license](LICENSE); the store list has [its own](THIRD-PARTY.md).
