@@ -20,18 +20,27 @@ function took(b, l) {
   return c || null;
 }
 
+/** A row that opens: its name on the left, what it holds on the right. */
+const fold = (summary, name, holds) => summary.replaceChildren(el("span", { text: name }), " ", el("span", { class: "tag", text: holds }));
+
+/** The page's own drawing for a bill it knows, and the bill's own icon for any other. */
+const BILLS = [[/insur/, "insurance"], [/card|credit|payoff/, "cash"], [/phone|mobile/, "phone"], [/rent|mortgage|home|house/, "housing"], [/loan|school|tuition|student/, "education"], [/subscri/, "subscriptions"], [/car\b|auto/, "car"]];
+function billIcon(l) {
+  const known = [l.category, l.name].map((n) => (n || "").toLowerCase()).find((n) => n in ICONS) || (BILLS.find(([r]) => r.test(l.name.toLowerCase())) || [])[1];
+  return known ? icon(known) : l.icon;
+}
+
 /** What the plan leaves for everyday spending, over what the last two months really took. */
 function month(b) {
   // Whole dollars that add up: what is left is never rounded up.
   const plan = Math.floor(b.left_month_cents / 100), pay = Math.floor(b.monthly_pay_cents / 100), s = b.spending;
-  $("month-sub").textContent = `An average month: ${F0.format(pay)} of pay, ${F0.format(pay - plan)} of bills.`;
+  $("month-sub").textContent = `An average month: ${F0.format(pay)} of pay, ${F0.format(pay - plan)} of bills, ${F0.format(plan)} left for everyday spending.`;
   const row = (name, cents, limit) => {
     const n = Math.round(cents / 100);
-    return { name, n, tag: n > limit ? `${F0.format(n - limit)} over the plan` : "" };
+    return { name, n, limit, tag: n > limit ? `${F0.format(n - limit)} over the plan` : "" };
   };
-  const months = !s ? [] : [s.periods[3], s.periods[2]].filter((p) => p.purchases.length);
-  const rows = [{ name: "Left after bills", n: plan, tag: "the plan", plan: true },
-    ...months.map((p) => row(`${monthName(p.from)} spending${s.through < p.to ? " so far" : ""}`, p.everyday_cents, plan)),
+  // Each month's own bar stands under its total.
+  const rows = [
     // A bill's category that took more this month than its line sets aside.
     ...b.lines.map((l) => ({ l, c: took(b, l) })).filter((x) => x.c && x.c.cents > x.l.cents * 1.1).map((x) => {
       const r = row(`${x.l.name} in ${monthName(s.periods[2].from)}`, x.c.cents, Math.round(x.l.cents / 100)), big = x.c.merchants[0];
@@ -39,17 +48,15 @@ function month(b) {
       if (big.cents > x.l.cents) r.tag += `, includes ${calm(big.name)} ${dollars(big.cents)}${big.cents > x.c.cents ? ", less money back" : ""}`;
       return r;
     })];
-  const top = Math.max(1, ...rows.map((r) => r.n));
-  $("plan").replaceChildren(...rows.map((r) => el("li", { class: r.plan ? "is-plan" : "" },
-    el("span", {}, r.name, " ", r.tag ? el("span", { class: "tag", text: r.tag }) : null), el("b", { class: "num", text: F0.format(r.n) }),
-    el("span", { class: "track", "aria-hidden": "true" }, el("i", { vars: { "--h": Math.max(0, r.n) / top } })))));
+  $("plan").replaceChildren(...rows.map((r) => el("li", {},
+    el("span", {}, r.name, " ", r.tag ? el("span", { class: "tag", text: r.tag }) : null), el("span", { class: "num" }, el("b", { text: F0.format(r.n) }), ` of ${F0.format(r.limit)}`))));
 
   $("bills-box").hidden = !b.lines.length;
-  $("bills-h").textContent = `All bills, ${F0.format(pay - plan)} a month`;
+  fold($("bills-h"), "All bills", `${F0.format(pay - plan)} a month`);
   $("bills").replaceChildren(...b.lines.map((l) => {
     const c = took(b, l);
     const tag = [l.every > 1 ? `${exact(l.cents)} ${every(l.every)}` : "", l.status !== "set" ? STATUS[l.status] : "", c == null ? "" : `${dollars(c.cents)} in ${monthName(s.periods[2].from)}`, l.note].filter(Boolean).join(". ");
-    return el("li", {}, el("span", {}, el("span", { class: "dot", "aria-hidden": "true", text: l.icon }), l.name, tag ? el("span", { class: "tag line", text: tag }) : null),
+    return el("li", { class: "buy" }, el("span", { class: "chip", "aria-hidden": "true" }, billIcon(l) || l.name.slice(0, 1)), el("span", {}, l.name, tag ? el("span", { class: "tag line", text: tag }) : null),
       el("span", { class: "num", text: dollars(l.monthly_cents) }));
   }));
   const p = b.left_week_without_pending_cents;
@@ -75,15 +82,25 @@ function subscriptions(b) {
   }).sort((x, y) => y.last.cents - x.last.cents);
   const changed = rows.filter((x) => x.up).length;
   $("subs-box").hidden = !rows.length;
-  $("subs-h").textContent = `Subscriptions: ${rows.length}, ${changed ? "" : "last charges "}${dollars(rows.reduce((n, x) => n + x.last.cents, 0))}${changed ? `, ${changed} new or higher` : ""}`;
-  $("subs").replaceChildren(...rows.map(({ last: x, note, up }) => el("li", {}, el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: `last charge ${day(x.date)}` }),
+  fold($("subs-h"), "Subscriptions", `${rows.length}, ${changed ? "" : "last charges "}${dollars(rows.reduce((n, x) => n + x.last.cents, 0))}${changed ? `, ${changed} new or higher` : ""}`);
+  $("subs").replaceChildren(...rows.map(({ last: x, note, up }) => el("li", { class: "buy" }, el("span", { class: "chip", "aria-hidden": "true", text: calm(x.name).slice(0, 1) }), el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: `last charge ${day(x.date)}` }),
     note ? el("span", { class: "tag line" + (up ? " up" : ""), text: note }) : null), el("span", { class: "num", text: exact(x.cents) }))));
+}
+
+/** How far off a date is, in the words people use. */
+function away(iso) {
+  const n = Math.round((new Date(iso + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
+  return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
 }
 
 function soon(b) {
   const now = today();
-  capped($("soon"), b.upcoming.filter((u) => u.date >= now).map((u) =>
-    el("li", {}, el("time", { datetime: u.date, text: day(u.date) }), el("span", { text: u.line }), el("span", { class: "num", text: exact(u.cents) }))), 3, "No dated bills.");
+  // The next paycheck stands among the bills, so what comes before it and after it shows.
+  const pay = b.payday && b.payday.date >= now ? [{ date: b.payday.date, line: "Paycheck", cents: b.weekly_pay_cents, pay: true }] : [];
+  capped($("soon"), [...pay, ...b.upcoming].filter((u) => u.date >= now).sort((x, y) => x.date.localeCompare(y.date)).map((u) =>
+    el("li", {}, el("time", { datetime: u.date, class: u.pay ? "tile pay" : "tile" }, day(u.date).split(" ")[0], " ", el("b", { text: day(u.date).split(" ")[1] })),
+      el("span", {}, u.line, " ", el("span", { class: "tag", text: away(u.date) + (u.pay ? (b.season ? ", the usual amount" : ", the average amount") : "") })),
+      el("span", { class: u.pay ? "num pay" : "num", text: `${u.pay ? "+" : ""}${exact(u.cents)}` }))), 3 + pay.length, "No dated bills.");
   subscriptions(b);
   const p = b.payoff;
   if (!p) return void ($("payoff-end").textContent = "");
@@ -103,7 +120,16 @@ function keepFocus() {
   return () => { const e = all().find((x) => name(x) === was) || all()[n]; if (e) e.focus({ preventScroll: true }); };
 }
 
+/** A page left open through an update has the old look. It loads itself again, but not while something is typed. */
+function updated(v) {
+  if (!v.build) return false;
+  const old = S.build && S.build !== v.build;
+  if (!old) S.build = v.build;
+  return !!old && !$("price").value && !$("find").value && !$("settings").open;
+}
+
 function draw(v) {
+  if (updated(v)) return location.reload();
   const now = JSON.stringify(v);
   status("");
   $("wait").hidden = true;
@@ -130,7 +156,7 @@ function draw(v) {
   S.shown = now;
   paint(b);
   back();
-  if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => { if (all.length && S.view === v) { S.waiting = [...all, ...S.waiting]; if (!S.sorting) repaint(); } }).catch(() => {});
+  if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => { if (S.view === v && joined(all) && !S.sorting) repaint(); }).catch(() => {});
 }
 
 function paint(b) {
@@ -143,6 +169,21 @@ const sorts = () => (S.view && !S.view.sample && S.view.sorts) || null;
 /** On the web copy a change waits for the computer that makes the budget. Until then its row says where it goes. */
 const waits = (x) => S.waiting.findLast(({ move: m }) => m.name === x.name && (m.always || (m.date === x.date && m.cents === x.cents)));
 
+/** Adds what the host still holds. One sent or taken back while that list was on its way counts once, as it is now. */
+function joined(all) {
+  const more = all.filter((x) => !S.back.has(x.id) && !S.waiting.some((w) => w.id === x.id));
+  S.waiting = [...more, ...S.waiting].sort((a, b) => a.at - b.at);
+  return more.length > 0;
+}
+
+async function takeBack(it) {
+  await globalThis.budgetPeekSend.send({ undo: it.id });
+  S.back.add(it.id);
+  S.waiting = S.waiting.filter((x) => x.id !== it.id);
+  repaint();
+  $("sorted").replaceChildren("Taken back.");
+}
+
 function repaint() {
   const back = keepFocus();
   S.sorting = null;
@@ -152,19 +193,17 @@ function repaint() {
 
 async function leave(body, said) {
   const it = await globalThis.budgetPeekSend.send({ move: body });
-  S.waiting.push(it);
+  joined([it]);
   repaint();
   const undo = el("button", { type: "button", class: "quiet", text: "Undo" });
   undo.addEventListener("click", async () => {
     undo.disabled = true;
     try {
-      await globalThis.budgetPeekSend.send({ undo: it.id });
-      S.waiting = S.waiting.filter((x) => x !== it);
-      repaint();
-      $("sorted").replaceChildren("Taken back.");
+      await takeBack(it);
     } catch (e) { undo.disabled = false; $("sorted").replaceChildren(e.message, " ", undo); }
   });
   $("sorted").replaceChildren(said, " ", undo);
+  undo.focus({ preventScroll: true });
 }
 
 /** Sends one move, or its undo, and shows the page with it. */
@@ -178,13 +217,20 @@ async function move(path, body, said) {
     const back = el("button", { type: "button", class: "quiet", text: "Undo" });
     back.addEventListener("click", () => { back.disabled = true; move("/api/unsort", null, "Moved back.").catch((e) => $("sorted").replaceChildren(e.message)); });
     $("sorted").append(back);
+    back.focus({ preventScroll: true });
   }
 }
 
 async function refresh() {
   // An open choice stays put; the next look comes 20 seconds later.
   if (S.closed || document.hidden || (S.sorting && S.sorting.isConnected && S.sorting.open)) return;
-  try { draw(await api("GET", "/api/budget")); } catch (e) { $("wait").hidden = true; status(e.message, true); }
+  try { draw(await api("GET", "/api/budget")); S.good = new Date(); } catch (e) {
+    $("wait").hidden = true;
+    status(e.message + (S.good ? ` These are the numbers from ${S.good.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.` : ""), true);
+    const again = el("button", { type: "button", class: "quiet", text: "Try again" });
+    again.addEventListener("click", refresh);
+    $("status").append(" ", again);
+  }
 }
 
 /* ---------- prefs, same keys and choices as the other windows ---------- */
@@ -203,11 +249,11 @@ document.addEventListener("DOMContentLoaded", () => {
   applyPrefs();
   scene();
   setInterval(scene, 60000);
-  // On a phone the two choices sit at the end of the page, and the numbers come first.
-  const phone = matchMedia("(max-width: 34rem)"), bar = $("choices").parentElement;
-  const place = () => { if (phone.matches) $("foot-prefs").append($("choices")); else bar.prepend($("choices")); };
-  phone.addEventListener("change", place);
-  place();
+  const settings = $("settings");
+  $("open-settings").addEventListener("click", () => settings.showModal());
+  $("settings-done").addEventListener("click", () => settings.close());
+  // A tap beside it closes it too.
+  settings.addEventListener("click", (e) => { if (e.target === settings) settings.close(); });
   for (const k of ["theme", "size"]) $("pref-" + k).addEventListener("change", (e) => { localStorage.setItem("budget-peek." + k, e.target.value); applyPrefs(); });
   priceBox(() => { if (S.view && S.view.budget) hero(S.view.budget); });
   const hide = (on) => {
@@ -222,6 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("close").addEventListener("click", async () => {
     try { await api("POST", "/api/close"); } catch (e) { return status(e.message, true); }
     S.closed = true;
+    settings.close();
     $("out").hidden = true;
     status("Closed. `peek ui` opens it again.");
   });

@@ -168,6 +168,9 @@ pub struct Week {
     pub share_cents: i64,
     /// Pay minus the week's share of the bills, before any spending.
     pub left_cents: i64,
+    /// The same for the week after, and whether its paycheck is known yet.
+    pub next_left_cents: i64,
+    pub next_known: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -229,15 +232,27 @@ pub fn page(b: &Budget, s: &Spending, today: NaiveDate) -> View {
     let spending = s.view(today, &b.covered());
     let sp = s;
     let week = spending.as_ref().map(|s| {
-        let paycheck = week_check(&v.paychecks, s.periods[0].from);
-        let plain = paycheck.as_ref().map_or(b.weekly(), |p| p.cents);
-        let (pay, topup_cents, share_cents) = season::plan(b, sp, &v, paycheck.as_ref()).unwrap_or((plain, 0, 0));
+        let plan = |from: NaiveDate| {
+            let check = week_check(&v.paychecks, from);
+            let plain = check.as_ref().map_or(b.weekly(), |p| p.cents);
+            let parts = season::plan(b, sp, &v, check.as_ref()).unwrap_or((plain, 0, 0));
+            (check, parts)
+        };
+        let bills = week_from_month(v.monthly_total_cents);
+        let (paycheck, (pay, topup_cents, share_cents)) = plan(s.periods[0].from);
+        let (mut next, (mut next_pay, ..)) = plan(s.periods[0].from + chrono::Duration::days(7));
+        // The pot takes its part of a check on the day it is dated. Until then the week is the usual one.
+        if b.season.is_some() && next.as_ref().is_some_and(|c| c.date > today) {
+            (next, next_pay) = (None, b.weekly());
+        }
         Week {
             paycheck,
             pay_cents: pay,
             topup_cents,
             share_cents,
-            left_cents: pay - week_from_month(v.monthly_total_cents),
+            left_cents: pay - bills,
+            next_left_cents: next_pay - bills,
+            next_known: next.is_some(),
         }
     });
     let payday = spending.as_ref().and_then(|_| payday(b, &v));

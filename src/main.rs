@@ -38,7 +38,7 @@ fn page(dir: &std::path::Path, b: &model::Budget, today: chrono::NaiveDate) -> R
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Open the window at http://127.0.0.1:8793/ (Ctrl+C or the window's Close button stops it).
+    /// Open the window at http://127.0.0.1:8793/ (Ctrl+C or Close the budget in its Settings stops it).
     Ui {
         #[arg(long, default_value_t = ui::PORT)]
         port: u16,

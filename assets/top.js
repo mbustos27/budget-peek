@@ -70,7 +70,11 @@ function hero(b) {
   const end = w && b.spending.periods[0].to, days = w ? Math.round((new Date(end + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5) + 1 : 0;
   $("per-day").hidden = !(left >= 100 && days > 1);
   $("per-day").textContent = $("per-day").hidden ? "" : `${floor(left / days)} a day through ${new Date(end + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })}`;
-  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.${over ? ` The next week starts ${nextWeek(b)}.` : ""}` : b.spending ? ` No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
+  // Near the end of a week, or once it is over, what comes next is the useful number.
+  $("next-week").hidden = !(w && (over || days <= 2));
+  $("next-week").textContent = $("next-week").hidden ? "" : `The next week starts ${nextWeek(b)} with ${b.week.next_known ? "" : "about "}${floor(b.week.next_left_cents)}`;
+  $("how-text").textContent = source(b, !!w);
+  $("left-sub").textContent = (w ? `Purchases through ${day(b.spending.through)}.` : b.spending ? `No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
   if (w) $("try-out").textContent = tryText(b, w);
@@ -78,7 +82,7 @@ function hero(b) {
 
 /** What the typed price does to the week, and to the pot when the week does not cover it. */
 function tryText(b, w) {
-  if (S.price === null) return "Type a price, such as 24.99.";
+  if (S.price === null) return "Type a price under $100,000, such as 24.99.";
   if (!S.price) return "";
   const over = Math.max(0, S.price - w.left) - Math.max(0, -w.left), z = b.season;
   const now = `Without it: ${w.left < 0 ? `${exact(-w.left)} over` : `${floor(w.left)} left`}.`;
@@ -91,7 +95,7 @@ function tryText(b, w) {
 function price(text) {
   const t = text.replace(/[$,\s]/g, "");
   if (!t) return 0;
-  return /^\d{0,7}(\.\d{0,2})?$/.test(t) && /\d/.test(t) ? Math.round(Number(t) * 100) : null;
+  return /^\d{0,5}(\.\d{0,2})?$/.test(t) && /\d/.test(t) ? Math.round(Number(t) * 100) : null;
 }
 
 /** The sun is high in the peak, and sinks as the pot runs down. Without season mode it stays where it is. */
@@ -147,7 +151,7 @@ function recap(b) {
   $("recap-h").textContent = `${new Date(s.periods[0].from + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })} recap`;
   const was = p.before, d = was ? p.everyday_cents - was.everyday_cents : 0;
   const than = (x) => (x === 0 ? "the same as" : `${dollars(Math.abs(x))} ${x > 0 ? "more" : "less"} than`);
-  const rows = [["Last week", dollars(p.everyday_cents), was ? `${than(d)} before` : ""]];
+  const rows = [["Last week", dollars(p.everyday_cents), was ? `${than(d)} the week before` : ""]];
   if (was) {
     const now = Object.fromEntries(p.categories.filter((c) => !c.covered).map((c) => [c.name, c.cents]));
     const bills = new Set(b.lines.map((l) => (l.category || "").toLowerCase()));
@@ -161,7 +165,7 @@ function recap(b) {
 
 /** Typing changes the numbers; Clear or Escape puts them back. */
 function priceBox(redraw) {
-  const box = $("price"), read = () => { S.price = price(box.value); redraw(); };
+  const box = $("price"), read = () => { S.price = price(box.value); box.setAttribute("aria-invalid", String(S.price === null)); redraw(); };
   const clear = () => { box.value = ""; read(); box.focus(); };
   box.addEventListener("input", read);
   box.addEventListener("keydown", (e) => { if (e.key === "Escape") clear(); });
@@ -182,7 +186,7 @@ function payday(b) {
   const check = `${day(p.date)} paycheck`, have = `${exact(p.balance_cents)} in ${p.balance_name}`;
   if (today() >= p.date) return void box.replaceChildren(el("b", { text: `${check}: ` }), `not in the bank data yet. ${have} on ${day(p.read)}.`);
   const bills = p.bills.map((x) => `${x.line} ${exact(x.cents)}`);
-  const sum = !bills.length ? `${have}, no bills with a date before it.`
+  const sum = !bills.length ? "no dated bills."
     : `${have}, minus ${names(bills)}, ${p.left_cents < 0 ? `is ${exact(-p.left_cents)} short` : `leaves ${exact(p.left_cents)}`}.`;
   box.replaceChildren(el("b", { text: `Until the ${check}: ` }), sum,
     p.undated.length ? el("span", { class: "tag line", text: `Also coming, no date set: ${names(p.undated.map((x) => `${x.line} ${exact(x.cents)}`))}.` }) : "");
@@ -190,8 +194,10 @@ function payday(b) {
 }
 
 function balances(b) {
+  // One date for all of them is said once.
+  const from = (x) => x.as_of || b.balances_as_of || "", one = new Set(b.balances.map(from)).size === 1;
   $("balances").replaceChildren(...b.balances.map((x) =>
-    el("div", {}, el("dt", {}, `${x.name} `, x.as_of || b.balances_as_of ? el("span", { class: "tag", text: day(x.as_of || b.balances_as_of) }) : ""), el("dd", { text: exact(x.cents) + (x.kind === "card" ? " owed" : "") }))),
+    el("div", {}, el("dt", {}, `${x.name} `, !one && from(x) ? el("span", { class: "tag", text: day(from(x)) }) : ""), el("dd", { text: exact(x.cents) + (x.kind === "card" ? " owed" : "") }))),
     ...(b.owed_cents > 0 ? [el("div", {}, el("dt", { text: "Owed to you" }), el("dd", { text: exact(b.owed_cents) }))] : []));
-  $("bal-date").textContent = b.balances.length ? "" : "No balances yet.";
+  $("bal-date").textContent = !b.balances.length ? "No balances yet." : one && from(b.balances[0]) ? `As of ${day(from(b.balances[0]))}.` : "";
 }

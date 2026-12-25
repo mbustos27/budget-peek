@@ -5,11 +5,11 @@
 **What is left this week, on one page, on your own computer.** What was spent and on what, how that compares with the week
 or month before, and which bills come out before the next paycheck.
 
-![The page on a computer: 429 dollars left this week beside a piggy bank at sunset, balances, a recap of last week, and a bar for each week](docs/desktop-dark.png)
+![The page on a computer: 511 dollars left this week under a piggy bank in a winter hat, with balances and the bills coming up beside it](docs/desktop-dark.png)
 
 <table><tr>
 <td width="23%"><img src="docs/phone.png" alt="The same page at phone width"></td>
-<td width="23%"><img src="docs/phone-try.png" alt="Typing 60 into If I buy this changes the number to 369"></td>
+<td width="23%"><img src="docs/phone-try.png" alt="Typing 60 into If I buy this changes the number to 451"></td>
 <td><img src="docs/desktop-light.png" alt="The page in its light theme"></td>
 </tr></table>
 
@@ -20,10 +20,12 @@ or month before, and which bills come out before the next paycheck.
 - **What is left, for the week and for each day.** With **If I buy this**, type a price and see both before spending it.
 - **A recap each week.** Last week's total and the biggest change, on one card.
 - **Uneven pay.** Weeks plan on the usual check, and the extra from busy months goes into [a pot](#pay-that-changes-with-the-season).
-- **Spending by week, day and category.** Tap a bar for its purchases, or swipe between weeks on a phone. New ones since
-  the last visit are marked, and a search finds any store with its total.
+- **Spending by week, month, day and category.** Tap a day for its purchases or a store for all of its own, or swipe between
+  weeks on a phone. New ones since the last visit are marked, and **Find** searches every store.
+- **The month against its plan.** One bar for what is spent, with a line for how far the month has come.
+- **What is coming up.** Each bill and the next paycheck, with its date and how many days away it is.
 - **A pig with moods.** Happy with money left, worried when it runs low, half asleep once the week is over. Its sky
-  follows your clock and the season.
+  and its outfit follow your clock and the season.
 - **Subscriptions.** Each one with its price and last charge, and which are new or cost more than last month.
 - **A notice before payday.** It shows when the balance will not cover the dated bills. The web copy can also send it to
   a phone, [with no amounts in it](docs/WEB-COPY.md#a-phone-alert).

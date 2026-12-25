@@ -20,7 +20,7 @@ updates it later.
 peek ui
 ```
 
-It opens with made-up numbers, which are not saved. `peek ui` keeps running; **Close** on the page or Ctrl+C stops it. If the
+It opens with made-up numbers, which are not saved. `peek ui` keeps running; **Close the budget** in the page's Settings or Ctrl+C stops it. If the
 port is taken, use another: `peek ui --port 8800`.
 
 ## 3. Put your own numbers in

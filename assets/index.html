@@ -24,24 +24,8 @@
       <h1 class="name">budget-peek</h1>
     </div>
     <div class="prefs">
-      <div id="choices" class="choices">
-      <label>Theme
-        <select id="pref-theme">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <label>Text
-        <select id="pref-size">
-          <option value="normal">Normal</option>
-          <option value="large">Large</option>
-          <option value="xlarge">Extra large</option>
-        </select>
-      </label>
-      </div>
       <button type="button" id="hide" class="quiet"><span id="hide-word">Hide</span> amounts</button>
-      <button type="button" id="close" class="quiet">Close</button>
+      <button type="button" id="open-settings" class="quiet" aria-haspopup="dialog">Settings</button>
     </div>
   </div>
 </header>
@@ -92,6 +76,11 @@
           <path class="pig-line happy" d="M88 126q12 9 24 0"/>
           <path class="pig-line worried" d="M90 131q10-7 20 0"/>
           <ellipse class="pig-ink sleepy" cx="100" cy="129" rx="4" ry="3.5"/>
+          <g class="wear winter"><g transform="translate(0 3)"><path class="knit" d="M37 118q63 33 126 0l2 9q-65 36-130 0z"/><path class="knit" d="M126 135l13-4 7 23-13 4z"/><path class="weave" d="M57 129l-3 8M78 134l-1 9M100 136v8M131 149l12-4"/></g>
+            <g transform="rotate(-24 52 34)"><path class="knit" d="M32 38q0-27 20-27t20 27z"/><rect class="weave-fill" x="28" y="34" width="48" height="10" rx="5"/><circle class="weave-fill" cx="52" cy="9" r="6.5"/></g></g>
+          <g class="wear spring" transform="translate(50 40)"><g class="petal"><circle cy="-8" r="6.5"/><circle cx="7.6" cy="-2.5" r="6.5"/><circle cx="4.7" cy="6.5" r="6.5"/><circle cx="-4.7" cy="6.5" r="6.5"/><circle cx="-7.6" cy="-2.5" r="6.5"/></g><circle class="straw" r="5"/></g>
+          <g class="wear summer" transform="rotate(-24 52 34)"><path class="straw" d="M34 37q0-23 18-23t18 23z"/><path class="knit" d="M34 31h36v7H34z"/><ellipse class="straw" cx="52" cy="39" rx="31" ry="5.5"/></g>
+          <g class="wear autumn" transform="translate(50 40) rotate(-30)"><path class="leaf" d="M0 14Q-17 2 0-19 17 2 0 14z"/><path class="weave" d="M0 19V-10M0 5l-6-5M0 5l6-5"/></g>
         </g>
         <g class="bits"><ellipse cx="50" cy="20" rx="3" ry="3"/><ellipse cx="98" cy="160" rx="3" ry="2.4"/><ellipse cx="150" cy="30" rx="3" ry="2.4"/><ellipse cx="206" cy="44" rx="3" ry="3"/><ellipse cx="262" cy="160" rx="3" ry="3"/><ellipse cx="304" cy="20" rx="3" ry="2.6"/><ellipse cx="338" cy="110" rx="3" ry="3"/><ellipse cx="-40" cy="90" rx="3" ry="3"/><ellipse cx="400" cy="60" rx="3" ry="3"/><ellipse cx="30" cy="70" rx="3.4" ry="3.4"/><ellipse cx="74" cy="130" rx="3.4" ry="2.6"/><ellipse cx="118" cy="52" rx="3.4" ry="3"/><ellipse cx="236" cy="60" rx="3.4" ry="2.6"/><ellipse cx="276" cy="118" rx="3.4" ry="3.4"/><ellipse cx="322" cy="76" rx="3.4" ry="3"/><ellipse cx="350" cy="140" rx="3.4" ry="2.6"/><ellipse cx="12" cy="150" rx="3.4" ry="3"/></g>
         </svg>
@@ -103,6 +92,7 @@
             <p class="ends"><span id="meter-spent"></span><span id="meter-of"></span></p>
           </div>
           <p id="per-day" class="per-day" hidden></p>
+          <p id="next-week" class="per-day" hidden></p>
           <p id="left-sub" class="muted"></p>
           <div id="try" class="try" hidden>
             <label for="price">If I buy this</label>
@@ -110,55 +100,18 @@
             <p id="try-out" role="status"></p>
           </div>
           <p id="pot-line" class="payday" hidden></p>
+          <details id="how" class="fold"><summary><span>How this is worked out</span></summary><p id="how-text" class="muted"></p></details>
         </div>
       </section>
+      <div class="side">
       <section class="card" aria-labelledby="bal-h" id="bal">
         <h2 id="bal-h">Balances</h2>
         <dl id="balances" class="balances"></dl>
         <p id="bal-date" class="muted small"></p>
-        <p id="payday" class="payday" hidden></p>
       </section>
-      <section id="recap" class="card" aria-labelledby="recap-h" hidden>
-        <div class="card-top"><h2 id="recap-h"></h2><button type="button" id="recap-done" class="quiet">Done</button></div>
-        <dl id="recap-rows" class="recap"></dl>
-      </section>
-    </div>
-
-    <section id="spend" class="card" aria-labelledby="spend-h" hidden>
-      <h2 id="spend-h">Spending</h2>
-      <div id="periods" class="periods" role="group" aria-label="Period"></div>
-      <div id="weeks-box" class="weeks-box" hidden>
-        <h3 id="weeks-h">Week by week</h3>
-        <div id="weeks" class="weeks" role="group" aria-labelledby="weeks-h"></div>
-      </div>
-      <div class="spend-cols">
-        <div>
-          <p id="spend-sum" class="big"></p>
-          <p id="spend-diff" class="diff"></p>
-          <p id="spend-sub" class="muted"></p>
-          <div id="days" class="days" role="slider" tabindex="0" aria-label="Everyday spending per day"></div>
-          <h3 id="day-pick" class="day-pick"></h3>
-          <label id="find-box" class="find" hidden>Find a purchase<input id="find" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
-          <ul id="day-list" class="rows"></ul>
-          <p id="sorted" class="small" role="status"></p>
-          <p id="day-hint" class="muted small"></p>
-        </div>
-        <div>
-          <h3 id="cats-h">By category</h3>
-          <ul id="cats" class="cats"></ul>
-        </div>
-      </div>
-      <div id="plan-box" class="plan-box" hidden>
-        <h3 id="month-h">Spending against the plan</h3>
-        <p id="month-sub" class="muted"></p>
-        <ul id="plan" class="plan"></ul>
-        <p id="pot-empty" class="muted small" hidden></p>
-      </div>
-    </section>
-
-    <div class="row">
       <section id="soon-card" class="card" aria-labelledby="soon-h">
         <h2 id="soon-h">Coming up</h2>
+        <p id="payday" class="payday" hidden></p>
         <ol id="soon" class="rows soon"></ol>
         <p id="payoff-end" class="muted small"></p>
         <details id="bills-box" class="fold">
@@ -171,7 +124,56 @@
           <ul id="subs" class="rows"></ul>
         </details>
       </section>
+      </div>
     </div>
+
+    <section id="recap" class="card" aria-labelledby="recap-h" hidden>
+      <div class="card-top"><h2 id="recap-h"></h2><button type="button" id="recap-done" class="quiet">Done</button></div>
+      <dl id="recap-rows" class="recap"></dl>
+    </section>
+
+    <section id="spend" class="card" aria-labelledby="spend-h" hidden>
+      <h2 id="spend-h">Spending</h2>
+      <div id="periods" class="periods" role="group" aria-label="Period"></div>
+      <details id="weeks-box" class="fold weeks-box" hidden>
+        <summary id="weeks-h"><span>Week by week</span></summary>
+        <div id="weeks" class="weeks" role="group" aria-labelledby="weeks-h"></div>
+        <p id="weeks-plan" class="muted small" hidden></p>
+      </details>
+      <div class="spend-cols">
+        <div>
+          <h3 id="spend-when" tabindex="-1"></h3>
+          <p id="spend-sum" class="big"></p>
+          <div id="month-meter" hidden>
+            <div class="meter" aria-hidden="true"><i></i><b id="month-mark"></b></div>
+            <p class="ends"><span id="month-left"></span><span id="month-of"></span></p>
+            <p id="month-day" class="muted small"></p>
+          </div>
+          <p id="spend-diff" class="diff"></p>
+          <p id="spend-sub" class="muted"></p>
+          <button type="button" id="spend-last" class="last-week" hidden></button>
+          <div id="weekdays" class="weekdays" aria-hidden="true" hidden><span>S<i>un</i></span><span>M<i>on</i></span><span>T<i>ue</i></span><span>W<i>ed</i></span><span>T<i>hu</i></span><span>F<i>ri</i></span><span>S<i>at</i></span></div>
+          <div id="days" class="days" role="slider" tabindex="0" aria-label="Everyday spending per day"></div>
+          <div class="card-top day-top"><h3 id="day-pick" class="day-pick" tabindex="-1"></h3><button type="button" id="find-open" class="quiet">Find</button></div>
+          <label id="find-box" class="find" hidden>Find a purchase<input id="find" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+          <ul id="day-list" class="rows"></ul>
+          <p id="sorted" class="small" role="status"></p>
+          <p id="day-hint" class="muted small"></p>
+        </div>
+        <div>
+          <h3 id="cats-h">By category</h3>
+          <p id="cats-than" class="muted small"></p>
+          <ul id="cats" class="cats"></ul>
+        </div>
+      </div>
+      <details id="plan-box" class="fold" hidden>
+        <summary id="month-h"><span>The plan for a month</span></summary>
+        <p id="month-sub" class="muted"></p>
+        <ul id="plan" class="plan"></ul>
+        <p id="pot-empty" class="muted small" hidden></p>
+      </details>
+    </section>
+
 
     <details id="pot" class="card" hidden>
       <summary><h2 id="pot-h">The pot</h2></summary>
@@ -182,6 +184,25 @@
     </details>
   </div>
 </main>
-<footer class="foot small"><div id="foot-prefs" class="prefs"></div><p id="foot">This page only shows the numbers. The <code>peek</code> command changes them, and the page follows within 20 seconds.</p><p>budget-peek <span id="version"></span></p></footer>
+<dialog id="settings" class="settings" aria-labelledby="settings-h">
+  <div class="card-top"><h2 id="settings-h">Settings</h2><button type="button" id="settings-done" class="quiet">Done</button></div>
+  <label>Theme
+    <select id="pref-theme">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  <label>Text
+    <select id="pref-size">
+      <option value="normal">Normal</option>
+      <option value="large">Large</option>
+      <option value="xlarge">Extra large</option>
+    </select>
+  </label>
+  <div id="more" class="more-settings"></div>
+  <button type="button" id="close" class="quiet">Close the budget</button>
+</dialog>
+<footer class="foot small"><p id="foot">This page only shows the numbers. The <code>peek</code> command changes them, and the page follows within 20 seconds.</p><p>budget-peek <span id="version"></span></p></footer>
 </body>
 </html>

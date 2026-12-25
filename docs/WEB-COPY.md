@@ -59,7 +59,7 @@ no amounts, and your computer sends it straight to the phone maker's push servic
 
 1. `peek alerts on`, then seal and upload again.
 2. On an iPhone, add the page to the Home Screen and open it from there. "Remember on this device" has to be on.
-3. Tap **Phone alert** at the end of the page and copy the address it shows.
+3. Open **Settings** on the page, tap **Phone alert** and copy the address it shows.
 4. On the computer: `peek alerts add "ADDRESS"`, then `peek alerts send --test`.
 
 `peek alerts send`, after each daily update, sends it when it is due. The button on the phone turns it off there, and

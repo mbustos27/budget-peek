@@ -126,7 +126,7 @@ const ICON_512: &[u8] = include_bytes!("../assets/icon-512.png");
 const INSTALL: &str = r##"<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Budget">
-<meta name="theme-color" content="#fceae8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#fffafa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2a1217" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
@@ -149,7 +149,7 @@ fn page() -> String {
             "This page only shows the numbers. The <code>peek</code> command changes them, and the page follows within 20 seconds.",
             "Read-only. Decrypted in this browser only.",
         )
-        .replace("class=\"quiet\">Close<", "class=\"quiet\" hidden>Lock<")
+        .replace("class=\"quiet\">Close the budget<", "class=\"quiet\" hidden>Lock<")
 }
 
 /// The hosted copy's files, without the budget: the sign-in script, and what it serves from `files/`.

@@ -253,7 +253,7 @@ mod tests {
                 settled: None,
             }),
             pay: crate::model::Pay {
-                weekly_cents: 85_000,
+                weekly_cents: 78_000,
                 history: vec![Paycheck {
                     date: d("2027-01-29"),
                     cents: 80_000,
@@ -329,6 +329,26 @@ mod tests {
         // Ended: $1,392 less $520 of bills is $872, over 43 weeks through December.
         assert_eq!(at(&b, &s, "2027-03-13"), (false, 1_372, 700));
         assert_eq!(at(&b, &s, "2027-03-18"), (false, 1_372, 700), "the same all week");
+    }
+
+    #[test]
+    fn the_next_week_is_told_as_it_will_be() {
+        let (mut b, s) = start(0);
+        check(&mut b, &s, "2027-02-05", 80_000);
+        b.pay.history.push(Paycheck {
+            date: d("2027-02-12"),
+            cents: 125_000,
+        });
+        let next = |b: &Budget, day: &str| {
+            let w = page(b, &s, d(day)).week.unwrap();
+            (w.next_left_cents / 100, w.next_known)
+        };
+        assert_eq!(next(&b, "2027-02-11"), (680, false), "the pot keeps the extra");
+        assert_eq!(at(&b, &s, "2027-02-12").2, 680, "and the day after agrees");
+        assert_eq!(next(&b, "2027-02-12"), (680, false), "no check for the week after");
+        b.season = None;
+        assert_eq!(next(&b, "2027-02-11"), (1_130, true));
+        assert_eq!(page(&b, &s, d("2027-02-12")).week.unwrap().left_cents, 113_000);
     }
 
     #[test]

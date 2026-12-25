@@ -269,11 +269,11 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       draw(v);
       const at = new Date(v.sealed_at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
       $("foot").textContent = `${v.sorts ? "" : "Read-only. "}Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
-      if (stays) $("foot").after(drop);
+      if (stays) $("more").prepend(drop);
       if (stays && live) offline.keep(text);
-      if (stays && live) $("foot").after(passkey());
+      if (stays && live) $("more").prepend(passkey());
       // iPhones offer notifications only to a page opened from the Home Screen.
-      if (stays && v.alert_key && "PushManager" in globalThis && "Notification" in globalThis) $("foot").after(phoneAlert(v.alert_key));
+      if (stays && v.alert_key && "PushManager" in globalThis && "Notification" in globalThis) $("more").prepend(phoneAlert(v.alert_key));
       if (live && missed(v.sealed_at)) status(missed(v.sealed_at));
       if (!live) status(`No connection. These are the numbers from ${at}.`);
       $("main").focus({ preventScroll: true });

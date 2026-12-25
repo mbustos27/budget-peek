@@ -20,6 +20,14 @@ pub const SCRIPTS: [(&str, &str); 4] = [
     ("/spend.js", include_str!("../assets/spend.js")),
     ("/app.js", include_str!("../assets/app.js")),
 ];
+/// Changes with the page's own files, so a page that stayed open through an update can load itself again.
+fn build() -> String {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    (INDEX, CSS, SCRIPTS).hash(&mut h);
+    format!("{:x}", h.finish())
+}
+
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -142,7 +150,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "sample": sample, "sorts": sorts, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),
