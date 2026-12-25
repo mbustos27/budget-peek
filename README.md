@@ -33,7 +33,10 @@ or month before, and which bills come out before the next paycheck.
 
 ## Start
 
-With [Rust](https://rustup.rs) installed:
+1. Download the file for [Windows, Mac or Linux](https://github.com/mbustos27/budget-peek/releases/latest) and unpack it.
+2. In a terminal in that folder, run `peek ui` (`./peek ui` on Mac and Linux).
+
+Or with [Rust](https://rustup.rs), which is also the way on an Intel Mac:
 
 ```
 cargo install --locked --git https://github.com/mbustos27/budget-peek
