@@ -1,6 +1,6 @@
 [package]
 name = "budget-peek"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "What is left this week, what was spent and on what: a budget page that runs on your own computer."
 license = "MIT"

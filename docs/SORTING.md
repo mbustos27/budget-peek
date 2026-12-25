@@ -42,4 +42,5 @@ peek spend guess-with --model NAME
   cloud models.
 - Its answers are guesses, and it can be sure and wrong. Run `peek spend guess` first to read them, then add `--save`.
 - `qwen3-vl:8b-instruct` was tried and did better than `llama3`. It needs about 6 GB of memory, and 20 stores can take a minute.
+  Smaller models such as `qwen3:1.7b` need less, and are not tested.
 - `--no-model` turns it off. Ollama on another port: set `ollama` in `guess.json` in the data folder.
