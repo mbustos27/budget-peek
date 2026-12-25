@@ -108,7 +108,7 @@ function tripBox(open, can) {
   const rumor = trips(t, open, true).all[0];
   if (rumor && rumor.total < best.total) lines.push(`With prices not confirmed at the store: ${rumor.order.map((i) => branch(t.places[i])).join(" and ")}: ${exact(rumor.total)} with gas, ${exact(best.total - rumor.total)} less, ${drive(rumor)}.`);
   const out = open.filter((x) => !found.items.includes(x)).map((x) => x.name);
-  if (out.length) lines.push(`Not counted, with no price at a store nearby: ${names(out)}.`);
+  if (out.length) lines.push(`Not counted, with no confirmed price at a store nearby: ${names(out)}.`);
   const name = (id) => open.find((x) => x.id === id).name;
   const d = el("details", {}, el("summary", {}, el("span", {}, el("b", { text: `Cheapest trip: ${storesOf(t, best)}` }), el("span", { class: "tag", text: `${exact(best.total)} with ${exact(best.gas)} of gas` }))));
   const use = el("button", { type: "button", class: "quiet", text: "Use these prices" });
