@@ -85,6 +85,18 @@ function phoneAlert(key) {
   return box;
 }
 
+/** A passkey is added on Cloudflare's sign-in page, which only a signed-out visitor sees. Signing out touches nothing kept here. */
+function passkey() {
+  const box = document.createElement("div"), go = document.createElement("button"), said = document.createElement("p");
+  box.className = "alert-box";
+  Object.assign(go, { type: "button", className: "quiet", id: "passkey", textContent: "Add a passkey" });
+  said.className = "muted small";
+  said.textContent = "Signs out and opens the sign-in page, where one can be added. The budget key stays on this device.";
+  go.addEventListener("click", () => location.assign(`/cdn-cgi/access/logout?returnTo=${encodeURIComponent(`${location.origin}/`)}`));
+  box.append(go, said);
+  return box;
+}
+
 /** `raw` is a typed key, or one from importKey. */
 async function unseal(sealed, raw) {
   if (sealed.v !== 1) throw new Error("This page is older than the budget file.");
@@ -98,6 +110,43 @@ async function unseal(sealed, raw) {
     throw new Error("That key does not open this budget.");
   }
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+/** Sorting changes, encrypted with the budget's key before they leave this page. `salt` is the open budget's own. */
+function sender(raw, salt) {
+  const enc = new TextEncoder(), b64 = (a) => btoa(String.fromCharCode(...new Uint8Array(a))), form = (iv) => ({ name: "AES-GCM", iv, additionalData: enc.encode("budget-peek/move/1") });
+  const keys = new Map();
+  const aes = (s) => {
+    if (!keys.has(s)) keys.set(s, crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(s), iterations: ROUNDS }, raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]));
+    return keys.get(s);
+  };
+  const ask = async (o = {}) => {
+    const r = await fetch("/moves", { ...o, headers: { "X-Budget-Peek": "1" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (!r || r.status >= 500) throw new Error("There is no connection. Nothing was changed.");
+    if (r.status === 429) throw new Error("Too many changes are waiting for the computer. Nothing was changed.");
+    if (!r.ok) throw new Error("The sign-in has ended. Nothing was changed. Close the page and open it again.");
+    return r;
+  };
+  return {
+    async send(v) {
+      const it = { id: crypto.randomUUID(), at: Date.now(), ...v }, iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt(form(iv), await aes(salt), enc.encode(JSON.stringify(it)));
+      await ask({ method: "POST", body: JSON.stringify({ v: 1, salt, iv: b64(iv), data: b64(data) }) });
+      return it;
+    },
+    /** The ones that still wait, oldest first, without those taken back. */
+    async waiting() {
+      const all = [];
+      for (const text of await (await ask()).json()) {
+        try {
+          const x = JSON.parse(text);
+          all.push(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(form(bytes(x.iv)), await aes(x.salt), bytes(x.data)))));
+        } catch (_) { /* Made with another key. */ }
+      }
+      const back = new Set(all.map((x) => x.undo));
+      return all.filter((x) => x.move && !back.has(x.id)).sort((a, b) => a.at - b.at);
+    },
+  };
 }
 
 globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
@@ -116,11 +165,12 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
   label.htmlFor = "key";
   label.textContent = "Key";
   const input = document.createElement("input");
-  Object.assign(input, { id: "key", type: "password", autocomplete: "current-password", spellcheck: false, required: true });
+  Object.assign(input, { id: "key", name: "password", type: "password", autocomplete: "current-password", spellcheck: false, required: true });
   input.setAttribute("autocapitalize", "characters");
   // Named so a phone's password manager can save the key and fill it with Face ID.
   const user = document.createElement("input");
-  Object.assign(user, { type: "text", autocomplete: "username", value: "budget", readOnly: true, tabIndex: -1, className: "visually-hidden" });
+  // Not read-only: some password managers skip a login whose name they cannot fill.
+  Object.assign(user, { id: "user", name: "username", type: "text", autocomplete: "username", value: "budget", tabIndex: -1, className: "visually-hidden" });
   user.setAttribute("aria-hidden", "true");
   const go = document.createElement("button");
   go.textContent = "Unlock";
@@ -156,6 +206,8 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
   });
   input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); wrong.textContent = ""; });
 
+  // A page on the Home Screen has no reload button, so this one asks for the new sign-in.
+  let ended = false;
   let open = false, last = 0;
   // The numbers leave the page at once, even if the reload that clears its memory is slow or fails.
   let locking = false;
@@ -187,14 +239,16 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (go.disabled) return;
+    if (ended) return location.reload();
     go.disabled = true;
     wrong.textContent = "";
     status("");
     go.textContent = "Opening…";
     try {
-      const live = await fetch("/budget", { headers: { "X-Budget-Peek": "1" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000) }).then(async (r) => ({ ok: r.ok, text: await r.text() })).catch(() => null);
-      if (live && !live.ok) throw new Error("The sign-in has ended. Reloading this page asks for a new one.");
-      const copy = live ? null : await offline.read();
+      const copy = await offline.read();
+      // A server error is the same as no connection. A redirect or a refusal is a sign-in that ended.
+      const live = await fetch("/budget", { headers: { "X-Budget-Peek": "1" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(copy ? 5000 : 20000) }).then(async (r) => (r.status >= 500 ? null : { ok: r.ok, text: await r.text() })).catch(() => null);
+      if (live && !live.ok) { ended = form.noValidate = true; throw new Error("The sign-in has ended."); }
       if (!live && !copy) throw new Error("There is no connection, and this device has no copy of the budget.");
       const text = live ? live.text : await copy.text();
       const raw = saved || await importKey(input.value);
@@ -209,11 +263,15 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       used();
       form.remove();
       $("close").hidden = false;
+      // Without a connection there is nowhere to leave a change.
+      if (!live) v.sorts = null;
+      if (v.sorts) globalThis.budgetPeekSend = sender(raw, JSON.parse(text).salt);
       draw(v);
       const at = new Date(v.sealed_at).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-      $("foot").textContent = `Read-only. Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
+      $("foot").textContent = `${v.sorts ? "" : "Read-only. "}Uploaded ${at}. Decrypted in this browser only.${box.checked && !stays ? " This browser did not keep the key." : ""}`;
       if (stays) $("foot").after(drop);
       if (stays && live) offline.keep(text);
+      if (stays && live) $("foot").after(passkey());
       // iPhones offer notifications only to a page opened from the Home Screen.
       if (stays && v.alert_key && "PushManager" in globalThis && "Notification" in globalThis) $("foot").after(phoneAlert(v.alert_key));
       if (live && missed(v.sealed_at)) status(missed(v.sealed_at));
@@ -227,7 +285,7 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       input.select();
     } finally {
       go.disabled = false;
-      go.textContent = saved ? "Open" : "Unlock";
+      go.textContent = ended ? "Sign in" : saved ? "Open" : "Unlock";
     }
   });
 

@@ -1,11 +1,13 @@
-//! peek: a read-only budget window, and the commands that keep its numbers current.
+//! peek: a budget window, and the commands that keep its numbers current.
 
 mod autostart;
 mod bank;
 mod model;
+mod moves;
 mod push;
 mod seal;
 mod season;
+mod sort;
 mod spend;
 mod store;
 mod ui;
@@ -18,7 +20,7 @@ use model::{money, parse_money, Balance, Budget, Kind, Line, Paycheck, Payoff, S
 #[command(
     name = "peek",
     version,
-    about = "A read-only window on a monthly budget, and the commands that keep its numbers current.",
+    about = "A window on a monthly budget, and the commands that keep its numbers current.",
     after_help = "Data folder: BUDGET_PEEK_HOME, or .budget-peek in your home folder. Amounts look like 45, 612.40 or $1,040.00; dates like 2027-03-08."
 )]
 struct Cli {
@@ -87,6 +89,17 @@ enum Cmd {
         #[arg(value_parser = parse_money)]
         amount: i64,
     },
+    /// Let a tap on a purchase in the window move it to another category. Off until turned on.
+    Sorting {
+        #[arg(value_parser = ["on", "off"])]
+        to: String,
+        /// On the hosted page instead. Its changes wait there, encrypted, until this computer collects them.
+        #[arg(long)]
+        phone: bool,
+    },
+    /// Make the changes a phone sent. tools/moves.mjs runs this.
+    #[command(hide = true)]
+    Moves { file: std::path::PathBuf },
     /// A phone notification when the money will not cover the bills before the next paycheck. Off until turned on.
     #[command(subcommand)]
     Alerts(AlertsCmd),
@@ -225,6 +238,8 @@ enum SpendCmd {
     Rules,
     /// Set the first day of the spending week, such as fri.
     WeekStart { day: chrono::Weekday },
+    /// Go back to the purchases and rules before the last change. A second undo goes forward again.
+    Undo,
 }
 
 #[derive(Subcommand)]
@@ -717,6 +732,10 @@ fn render_spending(v: &model::View) -> String {
     o
 }
 
+fn count(n: usize) -> String {
+    format!("{n} purchase{}", if n == 1 { "" } else { "s" })
+}
+
 fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Result<String, String> {
     let mut s = spend::load(dir)?;
     let same = |r: &spend::Rule, t: &str| r.text.eq_ignore_ascii_case(t);
@@ -725,13 +744,13 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
             let (mut all, mut said) = (vec![], String::new());
             for file in &files {
                 let bytes = std::fs::read(file).map_err(|e| format!("{} could not be read: {e}", file.display()))?;
-                let f = spend::read(&String::from_utf8_lossy(&bytes)).map_err(|e| format!("{}: {e}", file.display()))?;
+                let f = spend::read(&bank::decode(&bytes)).map_err(|e| format!("{}: {e}", file.display()))?;
                 if f.format != "date, merchant and amount" {
                     said += &format!(
-                        "{}: read as {}. {} purchases, {} deposits or card payments left out.\n",
+                        "{}: read as {}. {}, {} deposits or card payments left out.\n",
                         file.display(),
                         f.format,
-                        f.purchases.len(),
+                        count(f.purchases.len()),
                         f.left_out
                     );
                 }
@@ -744,8 +763,18 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
                 .collect();
             moved.sort();
             moved.dedup();
-            let n = s.import(all, through.unwrap_or(today), today)?;
-            said += &format!("Loaded {n} purchases.");
+            let first = all.iter().map(|p| p.date).min();
+            let (n, gone) = s.import(all, through.unwrap_or(today), today)?;
+            said += &format!("Loaded {}.", count(n));
+            if let (Some(first), 1..) = (first, gone) {
+                said += &format!(
+                    "\n{} from {first} on {} not in the files and {} removed. `peek spend undo` brings the version before back. \
+                     Load the files of all accounts together, and give --through DATE when they end before today.",
+                    count(gone),
+                    if gone == 1 { "was" } else { "were" },
+                    if gone == 1 { "was" } else { "were" }
+                );
+            }
             if !moved.is_empty() {
                 said += "\nThese look like card payments or transfers, and they are counted as spending. `peek spend ignore \"TEXT\"` leaves them out:";
                 moved.iter().take(10).for_each(|m| said += &format!("\n  {m}"));
@@ -845,6 +874,26 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
             s.week_start = day;
             format!("The spending week starts on {day}.")
         }
+        SpendCmd::Undo => {
+            let old = spend::previous(dir)?;
+            let private = |s: &spend::Spending| s.rules.iter().filter(|r| r.private).count();
+            let has = |s: &spend::Spending| {
+                format!(
+                    "{}, {} rule{}, {} of them private",
+                    count(s.purchases.len()),
+                    s.rules.len(),
+                    if s.rules.len() == 1 { "" } else { "s" },
+                    private(s)
+                )
+            };
+            let said = format!(
+                "Went back to the purchases and rules before the last change.\nNow: {}\nWas: {}",
+                has(&old),
+                has(&s)
+            );
+            s = old;
+            said
+        }
     };
     spend::save(dir, &s)?;
     Ok(said)
@@ -888,7 +937,9 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let key = seal::key(&dir, false)?;
             let fail = |e: std::io::Error| format!("{} could not be written: {e}", out.display());
             std::fs::create_dir_all(out.join("files")).map_err(fail)?;
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "budget": page(&dir, &b, today)? });
+            let s = spend::load(&dir)?;
+            let sorts = (moves::enabled(&dir) && s.through.is_some()).then(|| sort::categories(&s, &b.covered()));
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;
@@ -902,6 +953,25 @@ fn run(cmd: Cmd) -> Result<(), String> {
         Cmd::Owed { amount } => {
             store::set_owed(&dir, amount)?;
             println!("Owed to you: {}", money(amount));
+        }
+        Cmd::Sorting { to, phone: false } => {
+            sort::enable(&dir, to == "on")?;
+            println!("Sorting from the window is {to}.");
+        }
+        Cmd::Sorting { to, phone: true } => {
+            moves::enable(&dir, to == "on")?;
+            println!("Sorting from the phone is {to}. The hosted page follows with the next `peek seal` and upload.");
+        }
+        Cmd::Moves { file } => {
+            let said = moves::apply(&dir, &file)?;
+            println!(
+                "{}",
+                if said.is_empty() {
+                    "No changes from the phone.".into()
+                } else {
+                    said.join("\n")
+                }
+            );
         }
         Cmd::Alerts(cmd) => println!(
             "{}",
@@ -1040,5 +1110,24 @@ mod tests {
             assert!(e.contains(why), "{c}: {e}");
         }
         assert_eq!(b, before);
+    }
+
+    #[test]
+    fn spend_undo_goes_back_and_forward_and_saving_the_same_keeps_the_version_before() {
+        let dir = std::env::temp_dir().join(format!("budget-peek-spend-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let day = "2026-12-23".parse().unwrap();
+        let undo = || spend_change(&dir, SpendCmd::Undo, day);
+        let ignores = || spend::load(&dir).unwrap().ignore;
+        assert!(undo().unwrap_err().contains("no earlier version"));
+        for text in ["one", "two", "two"] {
+            spend_change(&dir, SpendCmd::Ignore { text: text.into() }, day).unwrap();
+        }
+        assert_eq!(ignores(), ["one", "two"]);
+        undo().unwrap();
+        assert_eq!(ignores(), ["one"]);
+        undo().unwrap();
+        assert_eq!(ignores(), ["one", "two"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

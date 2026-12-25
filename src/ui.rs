@@ -2,11 +2,12 @@
 //! - it binds to 127.0.0.1 only and refuses any request whose Host is not this server;
 //! - API requests need this window's own Origin (when the browser sends one) and the
 //!   `X-Budget-Peek` header, which another site's page cannot add;
-//! - it never writes: numbers change through the command line, and the page places them with
-//!   textContent.
+//! - the one thing it writes is which category a purchase is in, and only with this window's own Origin;
+//!   numbers change through the command line. The page places everything with textContent.
 
-use crate::{model, spend, store};
+use crate::{model, sort, spend, store};
 use serde_json::{json, Value};
+use std::io::Read;
 use std::path::PathBuf;
 
 pub const PORT: u16 = 8793;
@@ -28,6 +29,7 @@ pub struct Req<'a> {
     pub host: Option<&'a str>,
     pub origin: Option<&'a str>,
     pub marker: Option<&'a str>,
+    pub body: &'a str,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +67,18 @@ impl App {
             .any(|h| value.eq_ignore_ascii_case(&format!("{prefix}{h}:{p}")))
     }
 
+    fn sort(&self, path: &str, body: &str) -> Result<(), String> {
+        if !sort::enabled(&self.dir) {
+            return Err("Sorting from this window is off. `peek sorting on` turns it on.".into());
+        }
+        if path == "/api/unsort" {
+            return sort::undo(&self.dir);
+        }
+        let m: sort::Move = serde_json::from_str(body).map_err(|_| "The window sent something this version cannot read.".to_string())?;
+        let b = store::load(&self.dir)?.unwrap_or_default();
+        sort::sort(&self.dir, &m, &b.covered())
+    }
+
     pub fn route(&self, r: &Req) -> Reply {
         if !r.host.is_some_and(|h| self.own(h, "")) {
             return reply(
@@ -80,7 +94,7 @@ impl App {
         match (r.method, path) {
             ("GET", "/") => return reply(200, "text/html; charset=utf-8", INDEX),
             ("GET", "/app.css") => return reply(200, "text/css; charset=utf-8", CSS),
-            ("GET", "/api/budget") | ("POST", "/api/close") => {}
+            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort") => {}
             ("GET" | "POST", _) => return reply(404, "text/plain; charset=utf-8", "Not found."),
             _ => return reply(405, "text/plain; charset=utf-8", "Method not allowed."),
         }
@@ -89,6 +103,16 @@ impl App {
                 403,
                 json!({ "error": "Refused: API requests are answered only for this window's own page." }),
             );
+        }
+        if path.ends_with("sort") {
+            // A browser always sends Origin with a POST; without one the caller is not this window.
+            if r.origin.is_none() {
+                return api(403, json!({ "error": "Refused: changes come only from this window's own page." }));
+            }
+            return match self.sort(path, r.body) {
+                Ok(()) => api(200, json!({ "done": true })),
+                Err(e) => api(400, json!({ "error": e })),
+            };
         }
         if path == "/api/close" {
             return Reply {
@@ -101,6 +125,10 @@ impl App {
                 let today = chrono::Local::now().date_naive();
                 // Nothing saved yet: a made-up budget to look around in. It is not written anywhere.
                 let sample = b.is_none() && s == spend::Spending::default();
+                let sorts = b
+                    .as_ref()
+                    .filter(|_| s.through.is_some() && sort::enabled(&self.dir))
+                    .map(|b| sort::categories(&s, &b.covered()));
                 let budget = if sample {
                     Some(model::View {
                         owed_cents: 4_000,
@@ -114,7 +142,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "sample": sample, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "sample": sample, "sorts": sorts, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),
@@ -150,7 +178,12 @@ pub fn serve(port: u16, open: bool) -> Result<(), String> {
         port,
         dir: store::data_dir(),
     };
-    for req in server.incoming_requests() {
+    for mut req in server.incoming_requests() {
+        // A move is a few hundred bytes. Anything longer is cut, and then refused as unreadable.
+        let mut body = String::new();
+        if req.method() == &tiny_http::Method::Post {
+            let _ = req.as_reader().take(4096).read_to_string(&mut body);
+        }
         let header = |name: &str| {
             req.headers()
                 .iter()
@@ -164,6 +197,7 @@ pub fn serve(port: u16, open: bool) -> Result<(), String> {
             host: host.as_deref(),
             origin: origin.as_deref(),
             marker: marker.as_deref(),
+            body: &body,
         });
         let mut resp = tiny_http::Response::from_string(out.body).with_status_code(out.status);
         for h in headers() {
@@ -214,6 +248,7 @@ mod tests {
             host: Some("127.0.0.1:8793"),
             origin: Some("http://127.0.0.1:8793"),
             marker: Some("1"),
+            body: "",
         }
     }
 
@@ -255,8 +290,73 @@ mod tests {
         assert_eq!(
             a.route(&req("POST", "/api/budget?x=1")).status,
             404,
-            "nothing writes through the window"
+            "the numbers cannot be written"
         );
+        for path in ["/api/sort", "/api/unsort"] {
+            assert_eq!(
+                a.route(&Req {
+                    origin: None,
+                    ..req("POST", path)
+                })
+                .status,
+                403,
+                "no Origin, no change"
+            );
+            assert_eq!(
+                a.route(&Req {
+                    origin: Some("https://evil.example"),
+                    ..req("POST", path)
+                })
+                .status,
+                403
+            );
+            assert_eq!(
+                a.route(&Req {
+                    marker: None,
+                    ..req("POST", path)
+                })
+                .status,
+                403
+            );
+            assert_eq!(a.route(&req("GET", path)).status, 404);
+            assert_eq!(
+                a.route(&Req {
+                    body: "{\"rules\":[]}",
+                    ..req("POST", path)
+                })
+                .status,
+                400
+            );
+        }
+        assert!(!a.dir.exists(), "a refused change writes nothing");
+        let m = r#"{"date":"2027-01-02","name":"CAFE","cents":500,"category":"Coffee"}"#;
+        let mv = |body| {
+            a.route(&Req {
+                body,
+                ..req("POST", "/api/sort")
+            })
+        };
+        let shown = || a.route(&req("GET", "/api/budget")).body;
+        let mut s = spend::Spending::default();
+        s.import(
+            spend::read("Date,Merchant,Category,Amount\n2027-01-02,CAFE,Snacks,5.00\n2027-01-02,BEANS,Coffee,6.00\n")
+                .unwrap()
+                .purchases,
+            "2027-01-02".parse().unwrap(),
+            "2027-01-02".parse().unwrap(),
+        )
+        .unwrap();
+        spend::save(&a.dir, &s).unwrap();
+        store::save(&a.dir, &model::Budget::default()).unwrap();
+        assert!(mv(m).body.contains("peek sorting on"), "off until turned on");
+        assert!(shown().contains("\"sorts\":null"));
+        assert_eq!(spend::load(&a.dir).unwrap(), s);
+        sort::enable(&a.dir, true).unwrap();
+        assert_eq!(mv(m).status, 200);
+        assert!(shown().contains("\"sorts\":["));
+        sort::enable(&a.dir, false).unwrap();
+        assert_eq!(a.route(&req("POST", "/api/unsort")).status, 400, "and off again");
+        let _ = std::fs::remove_dir_all(&a.dir);
         assert!(a.route(&req("POST", "/api/close")).close);
     }
 

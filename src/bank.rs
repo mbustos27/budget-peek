@@ -115,7 +115,12 @@ fn signed(s: &str) -> Result<i64, String> {
             None => (false, s.strip_prefix('+').unwrap_or(s)),
         },
     };
-    let cents = parse_money(rest.trim())?;
+    // Some banks write "12.5000".
+    let rest = rest.trim();
+    let end = rest
+        .split_once('.')
+        .filter(|(_, f)| f.len() > 2 && f.is_ascii() && f[2..].chars().all(|c| c == '0'));
+    let cents = parse_money(&end.map_or(rest.to_string(), |(w, f)| format!("{w}.{}", &f[..2])))?;
     Ok(if neg { -cents } else { cents })
 }
 
@@ -139,10 +144,35 @@ fn merchant(s: &str) -> String {
     .to_string()
 }
 
+/// UTF-8, or what older bank files use instead: UTF-16 with its mark, or one byte for each letter.
+pub fn decode(bytes: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.to_string();
+    }
+    let wide = |b: fn([u8; 2]) -> u16| String::from_utf16_lossy(&bytes[2..].as_chunks().0.iter().map(|x| b(*x)).collect::<Vec<_>>());
+    match bytes {
+        [0xff, 0xfe, ..] => wide(u16::from_le_bytes),
+        [0xfe, 0xff, ..] => wide(u16::from_be_bytes),
+        // Windows-1252 has curly quotes and dashes where Latin-1 has nothing.
+        _ => bytes
+            .iter()
+            .map(|b| match b {
+                0x91 | 0x92 => '\u{2019}',
+                0x93 | 0x94 => '\u{201d}',
+                0x96 | 0x97 => '\u{2013}',
+                b => *b as char,
+            })
+            .collect(),
+    }
+}
+
 pub fn read(text: &str) -> Result<File, String> {
     let text = text.trim_start_matches('\u{feff}');
     if text.contains("<STMTTRN>") || text.contains("<OFX>") {
         return ofx(text);
+    }
+    if text.trim().is_empty() {
+        return Err("The file is empty.".into());
     }
     let rows = cells(text)?;
     // Some banks put a summary above the column names.
@@ -314,6 +344,41 @@ mod tests {
         }
         for (name, text) in card {
             assert_eq!(got(text), (name, vec![buy.clone(), refund.clone()], 1));
+        }
+    }
+
+    #[test]
+    fn amounts_under_a_dollar_and_with_long_decimals_are_read() {
+        for (text, cents) in [
+            ("-.50", -50),
+            (".5", 50),
+            ("$.05", 5),
+            ("-12.5000", -1250),
+            ("(1,234.500)", -123_450),
+        ] {
+            assert_eq!(signed(text), Ok(cents), "{text}");
+        }
+        for text in [".", "-", "", "1.005", "1.2.3", "12.50\u{e9}0"] {
+            assert!(signed(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_shop_with_an_accent_keeps_its_name_in_every_encoding() {
+        let text = "Date,Description,Amount\n10/02/2026,Caf\u{e9} \u{201d}Luna\u{201d},-4.25\n";
+        let one: Vec<u8> = text.chars().map(|c| if c == '\u{201d}' { 0x94 } else { c as u8 }).collect();
+        let two = |b: fn(u16) -> [u8; 2]| {
+            "\u{feff}"
+                .encode_utf16()
+                .chain(text.encode_utf16())
+                .flat_map(b)
+                .collect::<Vec<u8>>()
+        };
+        for bytes in [text.as_bytes().to_vec(), one, two(u16::to_le_bytes), two(u16::to_be_bytes)] {
+            assert_eq!(
+                read(&decode(&bytes)).unwrap().purchases[0].merchant,
+                "Caf\u{e9} \u{201d}Luna\u{201d}"
+            );
         }
     }
 

@@ -29,6 +29,18 @@ test("only money spent is loaded, with the paycheck and the balances beside it",
   assert.equal(sort(list, settings, "2026-10-01", "2026-10-02").csv.split("\n").length, 3);
 });
 
+test("a card refund is counted, a payment to the card is not, and an overdrawn account is below zero", () => {
+  const v = sort([
+    { id: "visa", name: "Visa", balance: "-1.00", "balance-date": at("09"), transactions: [
+      { posted: at("05"), amount: "3.05", description: "SHOP RETURN" }, { posted: at("05"), amount: "0.00", description: "CARD CHECK" },
+      ...["Payment Thank You-Mobile", "AUTOPAY 123", "ONLINE TRANSFER"].map((description) => ({ posted: at("06"), amount: "50.00", description })),
+      { posted: at("06"), amount: "50.00", payee: "Bank", description: "CRD PMT" }] },
+    { id: "chk", name: "Checking", balance: "-12.05", "balance-date": at("09"), transactions: [{ posted: at("05"), amount: "20.00", description: "SHOP RETURN" }] },
+  ], settings);
+  assert.equal(v.csv, 'date,merchant,amount\n2026-10-05,"SHOP RETURN",-3.05\n');
+  assert.equal(v.balances.find((b) => b.id === "checking").cents, -1205);
+});
+
 test("two months join into one, without counting a purchase twice", () => {
   const month = (balance, ...ids) => [{ id: "a", balance, transactions: ids.map((id) => ({ id })) }];
   const [a] = join2(month("1", "x", "y"), month("2", "y", "z"));

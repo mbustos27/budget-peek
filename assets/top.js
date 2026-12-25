@@ -70,7 +70,7 @@ function hero(b) {
   const end = w && b.spending.periods[0].to, days = w ? Math.round((new Date(end + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5) + 1 : 0;
   $("per-day").hidden = !(left >= 100 && days > 1);
   $("per-day").textContent = $("per-day").hidden ? "" : `${floor(left / days)} a day through ${new Date(end + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" })}`;
-  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.${over ? ` The next week starts ${nextWeek(b)}.` : ""}` : "");
+  $("left-sub").textContent = source(b, !!w) + (w ? ` Purchases through ${day(b.spending.through)}.${over ? ` The next week starts ${nextWeek(b)}.` : ""}` : b.spending ? ` No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
   if (w) $("try-out").textContent = tryText(b, w);
@@ -123,7 +123,7 @@ function pot(b) {
     line.replaceChildren(...(z.peak_since
       ? [el("b", { text: `Peak since ${day(z.peak_since)}: ` }), `${floor(z.pot_cents)} of extra pay is in the pot. Weeks stay on the usual check.`]
       : share ? [el("b", { text: `${dollars(share)} of this is from the pot. ` }), `${floor(z.pot_cents)} is left in it.`]
-      : [el("b", { text: "The pot: " }), `${floor(z.pot_cents)} of extra pay, kept for smaller weeks. This week's number leaves it out.`]));
+      : [el("b", { text: "The pot: " }), `${floor(z.pot_cents)} of extra pay, kept for smaller weeks. The weekly number leaves it out.`]));
   }
   const to = day(z.spread_to);
   $("pot-week").textContent = z.weekly_cents ? `${dollars(z.weekly_cents)} a week` : z.pot_cents ? "Nothing a week yet" : "Empty";

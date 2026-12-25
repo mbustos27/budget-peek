@@ -3,7 +3,9 @@
 "use strict";
 
 const FILES = ["/", "/app.css", "/hosted.js", "/base.js", "/top.js", "/spend.js", "/app.js", "/manifest.webmanifest", "/icon-180.png"];
-const WAIT_MS = 5000;
+const WAIT_MS = 3000;
+// Once one file was too slow, the rest of that page comes from here at once, so all of it is from one day.
+let slowUntil = 0;
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open("budget-peek").then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
@@ -25,10 +27,11 @@ self.addEventListener("fetch", (e) => {
     // A sign-in redirect passes through untouched: only a real answer replaces the kept file.
     const live = fetch(e.request).then(async (r) => {
       if (r.ok && r.type === "basic" && !r.redirected) await cache.put(pathname, r.clone());
-      return r;
+      return old && r.status >= 500 ? old : r;
     });
     if (!old) return live;
-    const slow = new Promise((done) => setTimeout(done, WAIT_MS, old));
-    return Promise.race([live.catch(() => old), slow]);
+    let timer;
+    const slow = new Promise((done) => { timer = setTimeout(() => { slowUntil = Date.now() + 10000; done(old); }, Date.now() < slowUntil ? 0 : WAIT_MS); });
+    return Promise.race([live.catch(() => old).finally(() => clearTimeout(timer)), slow]);
   })());
 });

@@ -34,7 +34,8 @@ or month before, and which bills come out before the next paycheck.
 - **Private.** One small program, no account. The page is served only to the computer it runs on.
 - **Free to fill.** It reads the files your bank lets you download: Chase, Bank of America, Wells Fargo, Capital One,
   Discover, and OFX, QFX or QBO from any bank.
-- **Read-only.** The page changes nothing. The `peek` commands do, and `peek undo` takes the last budget change back.
+- **Nothing changes by surprise.** The page only shows numbers unless you turn on [sorting](#sorting-purchases). The `peek`
+  commands make the changes, and `peek undo` takes the last one back.
 - **Easy to read.** Light and dark, three text sizes, keyboard and phone width, and no motion when your system asks for none.
 
 ## Start
@@ -74,7 +75,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek try 60` | what a purchase would leave |
 | `peek alerts on` | a phone notification, with no amounts, when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
-| `peek undo` | put the previous budget back |
+| `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 
 `peek help COMMAND` lists every option.
 
@@ -103,6 +104,9 @@ peek season set --usual 780 --line 1100
   the rule is set again with `--public`. With `--as "Other"` it shows that name instead of "Private".
 - `--from 2026-01-05 --to 2026-01-09` limits a rule to those days, and it then beats a rule without dates.
 - `peek line set phone --category Phone` marks a category as already paid for by a budget line.
+- `peek sorting on` lets a tap on a purchase move it to another category, in the window on this computer only, with an
+  undo. `sort.log` in the data folder has a line for each move, and `peek sorting off` turns it off. The web copy can do it
+  [from a phone](docs/WEB-COPY.md#sorting-from-the-phone) too.
 - `peek spend week-start fri` sets the first day of the week.
 
 This week runs on its own paycheck when pay is weekly (`peek pay add`), and on the average otherwise. A running

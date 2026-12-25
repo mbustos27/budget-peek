@@ -21,7 +21,7 @@ export function cents(text) {
   const n = Number(m[2] || 0) * 100 + Number(((m[3] || "") + "00").slice(0, 2));
   return m[1] === "-" ? -n : n;
 }
-const money = (c) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+const money = (c) => `${c < 0 ? "-" : ""}${Math.floor(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, "0")}`;
 
 /** The address holds a user name and password. They go in a header, and never into a message. */
 function parts(address) {
@@ -55,7 +55,10 @@ export async function accounts(address, query) {
   return { list: v.accounts || [], notes: (v.errors || []).map((e) => (typeof e === "string" ? e : e.msg || e.message || "")).filter(Boolean) };
 }
 
-/** What to hand to peek: a CSV of money spent, the paychecks and the balances. Days outside `from` and `to`
+/** Money in on a card is a refund, unless it is a payment to the card. */
+const PAYMENT = /payment|autopay|thank you|transfer|\bpmt\b|\bpymt\b/i;
+
+/** What to hand to peek: a CSV of money spent and card refunds, the paychecks and the balances. Days outside `from` and `to`
  *  are left out: peek replaces everything from the first day it is given. */
 export function sort(list, settings, from = "", to = "9999") {
   const used = list.filter((a) => settings.accounts[a.id]?.use), want = (settings.paycheck || "").toLowerCase();
@@ -66,7 +69,7 @@ export function sort(list, settings, from = "", to = "9999") {
       if (t.pending || !t.posted) continue;
       const c = cents(t.amount), name = t.payee || t.description || "", date = isoAt(t.transacted_at || t.posted);
       if (date < from || date > to) continue;
-      if (c < 0) rows.push([date, cell(name), money(-c)].join(","));
+      if (c < 0 || (c > 0 && s.card && !PAYMENT.test(`${name} ${t.description}`))) rows.push([date, cell(name), money(-c)].join(","));
       else if (!s.card && want && `${name} ${t.description}`.toLowerCase().includes(want)) checks.set(date, (checks.get(date) || 0) + c);
     }
     const c = cents(a.balance);
@@ -127,7 +130,6 @@ async function load(now = new Date()) {
   } else console.log("SimpleFIN has no purchases for these days.");
   for (const [date, c] of found.checks) peek("pay", "add", date, money(c));
   for (const b of found.balances) {
-    if (b.cents < 0) { console.log(`${b.name} is overdrawn, and its balance was not changed.`); continue; }
     peek("balance", "set", b.id, money(b.cents), "--as-of", b.asOf, "--kind", b.card ? "card" : "cash");
   }
 }

@@ -1,6 +1,6 @@
 //! The phone alert: a notification with no numbers in it, sent from this computer straight to the phone
 //! maker's push service (RFC 8030, signed as in RFC 8292). The phone shows an address; it is added here by hand,
-//! so the hosted page stays read-only. Nothing is sent until a phone has been added.
+//! so the hosted page never has to send it anywhere. Nothing is sent until a phone has been added.
 
 use crate::store;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};

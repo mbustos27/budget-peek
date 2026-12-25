@@ -5,7 +5,7 @@ use crate::model::parse_money;
 use chrono::{Datelike, Duration, Months, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -147,20 +147,23 @@ pub(crate) fn clean(merchant: &str) -> String {
 
 impl Spending {
     /// (category, name to show) for a purchase.
-    fn sort(&self, p: &Purchase) -> (String, String) {
-        let hay = p.merchant.to_lowercase();
-        let rule = self
-            .rules
-            .iter()
-            .filter(|r| hay.contains(&r.text.to_lowercase()))
-            .filter(|r| r.from.is_none_or(|d| p.date >= d) && r.to.is_none_or(|d| p.date <= d))
-            .max_by_key(|r| (r.private, r.from.is_some() || r.to.is_some(), r.text.len()));
-        match rule {
+    pub(crate) fn sort(&self, p: &Purchase) -> (String, String) {
+        match self.rule(p) {
             Some(r) if r.private => (r.category.clone(), r.name.clone().unwrap_or_else(|| PRIVATE.into())),
             Some(r) => (r.category.clone(), r.name.clone().unwrap_or_else(|| clean(&p.merchant))),
             None if p.category.is_empty() => (UNSORTED.into(), clean(&p.merchant)),
             None => (p.category.clone(), clean(&p.merchant)),
         }
+    }
+
+    /// The rule that decides a purchase.
+    pub(crate) fn rule(&self, p: &Purchase) -> Option<&Rule> {
+        let hay = p.merchant.to_lowercase();
+        self.rules
+            .iter()
+            .filter(|r| hay.contains(&r.text.to_lowercase()))
+            .filter(|r| r.from.is_none_or(|d| p.date >= d) && r.to.is_none_or(|d| p.date <= d))
+            .max_by_key(|r| (r.private, r.from.is_some() || r.to.is_some(), r.text.len()))
     }
 
     pub fn view(&self, today: NaiveDate, covered: &[&str]) -> Option<SpendView> {
@@ -300,13 +303,15 @@ impl Spending {
         self.ignore.iter().any(|t| m.contains(&t.to_lowercase()))
     }
 
-    /// Replaces every purchase from the first new day on, so importing the same export twice
-    /// changes nothing. `through` is the day the export was read up to.
-    pub fn import(&mut self, mut new: Vec<Purchase>, through: NaiveDate, today: NaiveDate) -> Result<usize, String> {
+    /// Replaces every purchase from the first new day to `through`, the day the export was read up to, so
+    /// importing the same export twice changes nothing. Says how many it read, and how many that were here
+    /// are not in it.
+    pub fn import(&mut self, mut new: Vec<Purchase>, through: NaiveDate, today: NaiveDate) -> Result<(usize, usize), String> {
         let first = new.iter().map(|p| p.date).min().ok_or("The file has no purchases.")?;
         if let Some(p) = new.iter().find(|p| p.date > through) {
             return Err(format!("The file has a purchase on {}, after --through {through}.", p.date));
         }
+        let mut gone = 0;
         if !self.purchases.is_empty() {
             // Each earlier purchase accounts for one in the file, so a second coffee at the same price is new.
             let mut old = self.purchases.clone();
@@ -317,8 +322,7 @@ impl Spending {
                 p.seen = was.map_or(Some(today), |i| old.swap_remove(i).seen);
             }
             // A pending purchase can post under another name or day. The one that left the file is then the same.
-            let first = new.iter().map(|p| p.date).min();
-            old.retain(|o| Some(o.date) >= first);
+            old.retain(|o| o.date >= first && o.date <= through);
             for p in new.iter_mut().filter(|p| p.seen == Some(today)) {
                 let was = old
                     .iter()
@@ -327,13 +331,14 @@ impl Spending {
                     p.seen = old.swap_remove(i).seen;
                 }
             }
+            gone = old.len();
         }
-        self.purchases.retain(|p| p.date < first);
+        self.purchases.retain(|p| p.date < first || p.date > through);
         let n = new.len();
         self.purchases.extend(new);
         self.purchases.sort_by_key(|p| p.date);
-        self.through = Some(through);
-        Ok(n)
+        self.through = self.through.max(Some(through));
+        Ok((n, gone))
     }
 }
 
@@ -410,8 +415,24 @@ pub fn load(dir: &Path) -> Result<Spending, String> {
     crate::store::read_json(&dir.join("spending.json")).map(Option::unwrap_or_default)
 }
 
+fn prev(dir: &Path) -> PathBuf {
+    dir.join("spending.prev.json")
+}
+
+/// The version before the last change.
+pub fn previous(dir: &Path) -> Result<Spending, String> {
+    crate::store::read_json(&prev(dir))?.ok_or("There is no earlier version of the purchases to go back to.".into())
+}
+
+/// The version before stays beside it as spending.prev.json: the rules in it were made by hand. Saving the
+/// same thing again keeps it.
 pub fn save(dir: &Path, s: &Spending) -> Result<(), String> {
-    crate::store::write_json(&dir.join("spending.json"), s)
+    let p = dir.join("spending.json");
+    if p.exists() && crate::store::read_json(&p).ok().flatten().as_ref() != Some(s) {
+        let prev = prev(dir);
+        std::fs::copy(&p, &prev).map_err(|e| format!("{} could not be written: {e}", prev.display()))?;
+    }
+    crate::store::write_json(&p, s)
 }
 
 /// Made-up purchases for `peek init`.
@@ -663,6 +684,20 @@ mod tests {
     }
 
     #[test]
+    fn an_older_file_leaves_later_purchases_and_a_missing_one_is_counted() {
+        let mut s = spending();
+        let before = s.purchases.clone();
+        let old = "date,merchant,amount\n2026-10-03,OLD SHOP,5\n2026-10-28,OLD CAFE,6";
+        let load = |s: &mut Spending, csv: &str, through: &str| s.import(read_csv(csv).unwrap(), d(through), d("2026-12-24"));
+        assert_eq!(load(&mut s, old, "2026-10-31"), Ok((2, 0)));
+        assert_eq!(s.through, Some(d("2026-12-23")));
+        assert_eq!(s.purchases[2..], before[..]);
+        // The same file without its last day replaces everything from October 3 on, and says so.
+        assert_eq!(load(&mut s, old, "2026-12-24"), Ok((2, before.len())));
+        assert_eq!(s.purchases.len(), 2);
+    }
+
+    #[test]
     fn importing_twice_changes_nothing_and_keeps_older_purchases() {
         let mut s = spending();
         s.purchases.insert(
@@ -676,7 +711,7 @@ mod tests {
             },
         );
         let before = s.clone();
-        assert_eq!(s.import(read_csv(CSV).unwrap(), d("2026-12-23"), d("2026-12-23")), Ok(5));
+        assert_eq!(s.import(read_csv(CSV).unwrap(), d("2026-12-23"), d("2026-12-23")), Ok((5, 0)));
         assert_eq!(s, before);
         // Two at the same price: the one already here keeps its day, and only the other is new.
         let again = format!("{}\n2026-12-20,NEW PLACE,,4.00\n2026-12-20,NEW PLACE,,4.00\n", CSV.trim_end());

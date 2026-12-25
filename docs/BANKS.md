@@ -19,12 +19,14 @@ through 2027, and a moved card's file should be read as Capital One's. An unknow
 description and an amount column, with money out taken as negative.
 
 - Give the files of all your accounts **together, for the same dates**. An import replaces every purchase from the
-  first day in the files on, so the same files can be loaded twice.
+  first day in the files on, so the same files can be loaded twice. It says how many purchases that were there are not
+  in the files.
 - Deposits and card payments are left out. Refunds are counted on cards, except in Wells Fargo's CSV, which does not
   say whether it is a card.
 - With both a checking account and its card loaded, the payment to the card would count twice. The import lists names
   that look like card payments and transfers; `peek spend ignore "TEXT"` stops counting one, and `unignore` undoes it.
-- `--through DATE` is the last day the files cover, if that is not today.
+- `--through DATE` is the last day the files cover, if that is not today. Purchases after it stay as they are, so an
+  older month can be added later.
 
 A CSV of your own also works, with `date`, `merchant`, `amount` and an optional `category`. In that one, spent is
 positive and refunds are negative.

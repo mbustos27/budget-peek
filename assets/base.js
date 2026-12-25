@@ -2,7 +2,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const S = { shown: "", closed: false, period: "", open: new Set(), hide: false, price: 0, number: null, tracks: {}, since: null, step: () => {} };
+const S = { shown: "", closed: false, period: "", open: new Set(), hide: false, price: 0, number: null, tracks: {}, since: null, step: () => {}, sorting: null, waiting: [] };
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -27,6 +27,9 @@ const F0 = fmt(0), F2 = fmt(2);
 const dollars = (c) => F0.format(Math.round(c / 100));
 /** What is left is never rounded up. */
 const floor = (c) => F0.format(Math.floor(c / 100));
+/** For a narrow bar: "$12.3K" from ten thousand up. */
+const SHORT = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumSignificantDigits: 3 });
+const brief = (c) => (Math.abs(c) < 999950 ? dollars(c) : SHORT.format(c / 100));
 const exact = (c) => (c % 100 ? F2 : F0).format(c / 100);
 const day = (s, year) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 const every = (n) => (n === 1 ? "every month" : `every ${n} months`);

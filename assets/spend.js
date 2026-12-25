@@ -32,7 +32,7 @@ function spending(b) {
   $("weeks").replaceChildren(...bars.map((p) => {
     const part = s.through < p.to;
     return pick(p, el("button", { type: "button", class: "wk" + (part ? " part" : ""), "aria-label": `${span(p)}: ${dollars(p.everyday_cents)}${part ? " so far" : ""}`, vars: { "--h": Math.max(0, p.everyday_cents) / top } },
-      el("b", { text: dollars(p.everyday_cents) }), el("i"), el("span", { text: day(p.from) })));
+      el("b", { text: brief(p.everyday_cents) }), el("i"), el("span", { text: day(p.from) })));
   }));
   // Swiping goes from week to week. A month has nothing beside it to go to.
   S.step = (n) => {
@@ -49,6 +49,35 @@ const ICONS = { groceries: "🛒", "snacks & drinks": "🥤", other: "🧾", "di
 
 const longDay = (d) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
+/** A purchase that opens to its category. One is open at a time, and Escape or a second tap closes it. */
+function sorter(x, kids) {
+  const d = el("details", {}, el("summary", {}, ...kids));
+  d.addEventListener("toggle", () => {
+    if (!d.open) { if (S.sorting === d) S.sorting = null; return; }
+    if (S.sorting && S.sorting !== d) S.sorting.open = false;
+    S.sorting = d;
+    if (d.children.length > 1) return;
+    const pick = el("select", {}, ...sorts().map((c) => el("option", { value: c, text: c })));
+    const now = (waits(x) || { move: x }).move.category;
+    if (!sorts().includes(now)) pick.prepend(el("option", { value: "", text: now }));
+    pick.value = sorts().includes(now) ? now : "";
+    const one = el("button", { type: "button", class: "quiet", text: "Only this one" }), all = el("button", { type: "button", class: "quiet", text: "Every one from this store" });
+    const said = el("p", { class: "small", role: "alert" });
+    const same = () => { one.disabled = all.disabled = !pick.value || pick.value === now; };
+    const go = (always) => async () => {
+      one.disabled = all.disabled = true;
+      try { await move("/api/sort", { date: x.date, name: x.name, cents: x.cents, category: pick.value, always }, `${calm(x.name)} is in ${pick.value}.`); } catch (e) { said.textContent = e.message; same(); }
+    };
+    pick.addEventListener("change", () => { said.textContent = ""; same(); });
+    one.addEventListener("click", go(false));
+    all.addEventListener("click", go(true));
+    same();
+    d.append(el("div", { class: "sorter" }, el("label", {}, "Category", pick), one, all, said));
+  });
+  d.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.open) { d.open = false; d.querySelector("summary").focus(); } });
+  return d;
+}
+
 /** One bar per day. A tap, a drag or the arrow keys pick a day, and its purchases show under the bars. */
 function dayChart(p, s) {
   const box = $("days"), week = p.days.length === 7, top = Math.max(1, ...p.days);
@@ -64,7 +93,9 @@ function dayChart(p, s) {
   const fresh = (x) => !!S.since && !!x.seen && x.seen > S.since;
   const rows = (a, none, when) => capped($("day-list"), a.map((x) => {
     const tag = [when ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : ""].filter(Boolean).join(", ");
-    return el("li", {}, el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) }));
+    const to = waits(x);
+    const kids = [el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null, ...(to ? [" ", el("span", { class: "tag", text: `to ${to.move.category} with the next update` })] : [])), el("span", { class: "num", text: exact(x.cents) })];
+    return sorts() ? el("li", { class: "sortable" }, sorter(x, kids)) : el("li", {}, ...kids);
   }), when ? 3 : 4, none);
   /** Purchases by store or category, in both months the page has. Emptying the box or Escape goes back. */
   const find = $("find");

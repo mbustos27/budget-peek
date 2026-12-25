@@ -2,6 +2,8 @@
 // Cloudflare Access signs people in before this runs. This script checks that sign-in again by
 // itself (signature, team, application, expiry, email) and refuses everything if a setting is missing.
 // Settings: TEAM_DOMAIN (name.cloudflareaccess.com), POLICY_AUD, ALLOWED_EMAILS (comma-separated).
+// MOVES, a KV namespace, is optional: with it the page can leave encrypted sorting changes for the computer that makes
+// the budget to collect. This script cannot read them, and nothing else can be written.
 // Files binding: ASSETS, with run_worker_first on, so no file is served without this check.
 
 const FILES = {
@@ -64,11 +66,32 @@ export async function signedIn(token, env, now = Date.now() / 1000) {
   }
 }
 
+/** GET lists the changes that wait. POST adds one: the page's own encrypted text, and nothing that is not in that shape. */
+async function moves(request, env, url) {
+  if (request.headers.get("X-Budget-Peek") !== "1") return answer(403, "Refused.");
+  const { keys } = await env.MOVES.list({ limit: 100 });
+  if (request.method === "GET") {
+    const all = await Promise.all(keys.map((k) => env.MOVES.get(k.name)));
+    return answer(200, JSON.stringify(all.filter(Boolean)), "application/json; charset=utf-8");
+  }
+  // A browser always sends Origin with a POST, and only this page's own is taken.
+  if (request.headers.get("Origin") !== url.origin) return answer(403, "Refused.");
+  if (keys.length >= 100) return answer(429, "Too many changes are waiting.");
+  const text = await request.text();
+  let v = null;
+  try { v = text.length <= 4096 ? JSON.parse(text) : null; } catch { /* Refused below. */ }
+  const b64 = (s) => typeof s === "string" && /^[A-Za-z0-9+/]+=*$/.test(s);
+  if (!v || v.v !== 1 || Object.keys(v).length !== 4 || ![v.salt, v.iv, v.data].every(b64)) return answer(400, "Not a change this page makes.");
+  await env.MOVES.put(crypto.randomUUID(), text, { expirationTtl: 30 * 86400 });
+  return answer(200, "{}", "application/json; charset=utf-8");
+}
+
 export default {
   async fetch(request, env) {
     if (!(await signedIn(request.headers.get("Cf-Access-Jwt-Assertion"), env))) return answer(403, "Not signed in.");
+    const url = new URL(request.url), { pathname } = url;
+    if (env.MOVES && pathname === "/moves" && ["GET", "POST"].includes(request.method)) return moves(request, env, url);
     if (request.method !== "GET") return answer(405, "Method not allowed.");
-    const { pathname } = new URL(request.url);
     if (!Object.hasOwn(FILES, pathname)) return answer(404, "Not found.");
     if (pathname === "/budget" && request.headers.get("X-Budget-Peek") !== "1") return answer(403, "Refused.");
     const [file, type] = FILES[pathname];

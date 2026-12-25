@@ -58,4 +58,5 @@ or a public tunnel: anyone with the address could read the budget. For a phone, 
 
 ## Backups
 
-Copy the data folder. `peek undo` takes back the last change to the budget by itself.
+Copy the data folder. `peek undo` takes back the last change to the budget by itself, and `peek spend undo` the last
+change to the purchases and rules.

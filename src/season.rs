@@ -66,7 +66,7 @@ struct Walk {
     pot: i64,
     high: i64,
     entries: Vec<Entry>,
-    /// How far over the running week is.
+    /// What the pot gave the running week for going over.
     over_now: i64,
 }
 
@@ -120,8 +120,8 @@ fn walk(b: &Budget, se: &Season, s: &Spending, v: &View) -> Walk {
             let settled = se.settled.as_ref().filter(|p| p.date == c.date).map(|p| p.cents);
             e.or(settled).unwrap_or(c.cents) + se.shares.get(&c.date).copied().unwrap_or(0)
         });
-        over_now = (s.everyday(from, to, &covered) - (pay - bills)).max(0);
-        pot -= over_now.min(pot);
+        over_now = (s.everyday(from, to, &covered) - (pay - bills)).clamp(0, pot);
+        pot -= over_now;
         from += Duration::days(7);
     }
     Walk {
@@ -202,7 +202,7 @@ pub fn settle(b: &mut Budget, s: &Spending, v: &View) {
             cents: e.plan,
         });
     let se = b.season.as_mut().expect("checked above");
-    // The running week is counted again from its first day, so what it is over by now goes back in.
+    // The running week is counted again from its first day, so what the pot gave it goes back in.
     se.start_cents = w.pot + w.over_now;
     se.high_cents = w.high;
     se.since = v.today;
@@ -393,6 +393,62 @@ mod tests {
         settle(&mut b, &s, &v);
         b.lines[0].cents += 26_000;
         assert_eq!(at(&b, &s, "2027-02-20").1, pot);
+    }
+
+    #[test]
+    fn settling_puts_back_only_what_the_pot_gave() {
+        let (mut b, mut s) = start(5_000);
+        // The $800 check leaves $680; $780 spent is $100 over, and the pot had $50.
+        check(&mut b, &s, "2027-02-05", 80_000);
+        s.purchases.push(buy("2027-02-06", 78_000));
+        assert_eq!(at(&b, &s, "2027-02-06").1, 0);
+        let v = budget_view(&b, d("2027-02-06"));
+        settle(&mut b, &s, &v);
+        assert_eq!(at(&b, &s, "2027-02-06").1, 0);
+        s.purchases.push(buy("2027-02-07", -10_000));
+        assert_eq!(at(&b, &s, "2027-02-07").1, 50, "the return brings back the pot's $50, not $100");
+    }
+
+    /// A made-up year of checks, spending and returns: counting the pot again each day changes no day's numbers.
+    #[test]
+    fn a_whole_year_reads_the_same_however_often_it_is_settled() {
+        for seed in 1..=15u64 {
+            let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut roll = |n: i64| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                (x % n as u64) as i64
+            };
+            let (mut once, mut s) = start(roll(60_000));
+            let mut daily = once.clone();
+            for i in 0..320 {
+                let day = d("2027-02-05") + Duration::days(i);
+                if day.weekday() == chrono::Weekday::Fri && roll(12) > 0 {
+                    let cents = if day.month() < 5 {
+                        90_000 + roll(130_000)
+                    } else {
+                        40_000 + roll(60_000)
+                    };
+                    check(&mut once, &s, &day.to_string(), cents);
+                    check(&mut daily, &s, &day.to_string(), cents);
+                }
+                if roll(3) > 0 {
+                    let cents = if roll(9) == 0 { -roll(20_000) } else { roll(26_000) };
+                    s.purchases.push(buy(&day.to_string(), cents));
+                }
+                let v = budget_view(&daily, day);
+                settle(&mut daily, &s, &v);
+                let read = |b: &Budget| {
+                    let p = page(b, &s, day);
+                    let z = p.season.unwrap();
+                    assert!(z.pot_cents >= 0 && z.pot_cents <= z.high_cents, "seed {seed}, {day}");
+                    assert_eq!(z.bills_cents + z.card_cents + z.spread_cents, z.pot_cents);
+                    (z.pot_cents, z.high_cents, z.weekly_cents, z.peak_since, p.week.unwrap().left_cents)
+                };
+                assert_eq!(read(&once), read(&daily), "seed {seed}, {day}");
+            }
+        }
     }
 
     #[test]

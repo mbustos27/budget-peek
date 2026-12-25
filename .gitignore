@@ -3,9 +3,16 @@
 # Personal data never belongs here.
 simplefin.json
 spending.json
+spending.prev.json
 budget.json
+budget.prev.json
 budget.sealed.json
 alerts.json
+sort-undo.json
+sort.log
+sorting.json
+phone-sorting.json
+moves-done.json
 seal.key
 upload-token.txt
 .env

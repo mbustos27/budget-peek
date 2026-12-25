@@ -3,10 +3,11 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
+import { collect } from "../tools/moves.mjs";
 
 const exe = process.env.PEEK_EXE || join(import.meta.dirname, "../target/release/peek" + (process.platform === "win32" ? ".exe" : ""));
 const env = { TEAM_DOMAIN: "team.cloudflareaccess.com", POLICY_AUD: "app-1", ALLOWED_EMAILS: "me@example.com, partner@example.com" };
@@ -153,4 +154,82 @@ test("a missed daily update is said at the top, and a normal day says nothing", 
   assert.equal(after(1), "");
   assert.equal(after(29), "", "the next update is running late");
   assert.match(after(31), /^These numbers are from Tuesday, Jan 5\./);
+});
+
+/** A stand-in for the KV namespace. */
+const shelf = () => {
+  const m = new Map();
+  return { m, list: async ({ limit }) => ({ keys: [...m.keys()].slice(0, limit).map((name) => ({ name })) }), get: async (n) => m.get(n) ?? null, put: async (n, v) => { m.set(n, v); } };
+};
+
+test("the page can leave a change only with the sign-in, from its own address and in its own shape", async () => {
+  const MOVES = shelf(), jwt = await token(), good = JSON.stringify({ v: 1, salt: "AAAA", iv: "AAAA", data: "AAAA" }), own = { "X-Budget-Peek": "1", Origin: "https://peek.example" };
+  const post = (body, headers = own, e = { ...env, MOVES }, who = jwt, method = "POST") => worker.default.fetch(new Request("https://peek.example/moves", { method, headers: { ...(who ? { "Cf-Access-Jwt-Assertion": who } : {}), ...headers }, ...(method === "GET" ? {} : { body }) }), e);
+  const status = async (...a) => (await post(...a)).status;
+  assert.equal(await status(good, own, env), 405, "without the namespace nothing can be written");
+  assert.equal(await status(good, own, undefined, null), 403);
+  assert.equal(await status(good, own, undefined, await token({ email: "you@example.com" })), 403);
+  assert.equal(await status(good, { Origin: own.Origin }), 403);
+  assert.equal(await status(good, { "X-Budget-Peek": "1" }), 403);
+  assert.equal(await status(good, { ...own, Origin: "https://evil.example" }), 403);
+  assert.equal(await status(null, { Origin: own.Origin }, undefined, jwt, "GET"), 403);
+  for (const m of ["PUT", "DELETE"]) assert.equal(await status(good, own, undefined, jwt, m), 405, m);
+  for (const bad of ["", "null", "[]", "x", '{"v":1}', JSON.stringify({ v: 1, salt: "AAAA", iv: "AAAA", data: "<b>" }), JSON.stringify({ v: 1, salt: "AAAA", iv: "AAAA", data: "AAAA", more: 1 }), JSON.stringify({ v: 1, salt: "AAAA", iv: "AAAA", data: "A".repeat(5000) })]) assert.equal(await status(bad), 400, bad.slice(0, 40));
+  assert.equal(MOVES.m.size, 0);
+  assert.equal(await status(good), 200);
+  assert.deepEqual(await (await post(null, own, undefined, jwt, "GET")).json(), [good]);
+  for (let i = 0; i < 99; i++) MOVES.m.set("k" + i, good);
+  assert.equal(await status(good), 429, "a full shelf");
+});
+
+test("a change made on the phone reaches the budget, and one taken back does not", async () => {
+  const home = join(dir, "phone"), run = (...a) => execFileSync(exe, a, { env: { ...process.env, BUDGET_PEEK_HOME: home }, encoding: "utf8" });
+  run("init");
+  const c = vm.createContext({ crypto, atob, btoa, TextEncoder, TextDecoder, Uint8Array, AbortSignal });
+  vm.runInContext(readFileSync(join(dir, "out/files/hosted.js"), "utf8"), c);
+  const open = () => { run("seal", "--out", join(home, "out")); c.s = JSON.parse(readFileSync(join(home, "out/files/budget.sealed.json"), "utf8")); c.k = run("key").trim(); return vm.runInContext("unseal(s, k)", c); };
+  assert.equal((await open()).sorts, null, "off until it is turned on");
+  run("sorting", "on", "--phone");
+  let v = await open();
+  const MOVES = shelf(), jwt = await token();
+  c.fetch = (path, o) => worker.default.fetch(new Request("https://peek.example" + path, { method: o.method || "GET", body: o.body, headers: { ...o.headers, Origin: "https://peek.example", "Cf-Access-Jwt-Assertion": jwt } }), { ...env, MOVES });
+  const phone = await vm.runInContext("importKey(k).then((raw) => sender(raw, s.salt))", c);
+  const month = (x) => x.budget.spending.periods.flatMap((p) => p.purchases), [a, b] = month(v).filter((x, i, all) => all.findIndex((y) => y.name === x.name) === i);
+  const other = (x) => v.sorts.find((n) => n !== x.category), to = (x) => ({ date: x.date, name: x.name, cents: x.cents, category: other(x), always: false });
+  await phone.send({ move: to(a) });
+  const wrong = await phone.send({ move: to(b) });
+  assert.equal((await phone.waiting()).length, 2);
+  await phone.send({ undo: wrong.id });
+  assert.deepEqual([...(await phone.waiting())].map((x) => x.move.name), [a.name]);
+  const stored = [...MOVES.m.values()].join("");
+  for (const word of [a.name, other(a), String(a.cents)]) assert.ok(!stored.includes(word), "Cloudflare holds nothing readable");
+  // The computer collects them from a stand-in for Cloudflare's API.
+  const real = globalThis.fetch, asked = [];
+  let fail = false;
+  globalThis.fetch = async (u, o) => {
+    const path = new URL(u).pathname.split("/namespaces/ns")[1], name = decodeURIComponent(path.replace("/values/", ""));
+    asked.push(`${o.method} ${o.headers.Authorization}`);
+    if (path === "/keys") return Response.json({ result: [...MOVES.m.keys()].map((n) => ({ name: n })), result_info: { cursor: "" } });
+    if (o.method === "DELETE") { if (fail) return Response.json({ errors: [{ message: "no" }] }, { status: 500 }); MOVES.m.delete(name); return Response.json({}); }
+    return new Response(MOVES.m.get(name));
+  };
+  const said = [], go = () => collect({ token: "tok", account: "acc", namespace: "ns", apply: (texts) => { const f = join(home, "in.json"); writeFileSync(f, JSON.stringify(texts)); said.push(run("moves", f)); } });
+  try {
+    await assert.rejects(collect({ token: "tok", account: "acc", namespace: "ns", apply: () => { throw new Error("peek stopped"); } }), /peek stopped/);
+    assert.equal(MOVES.m.size, 3, "kept when peek could not take them");
+    fail = true;
+    await assert.rejects(go(), /answered 500/);
+    fail = false;
+    assert.equal(await go(), 3, "handed over again");
+    assert.equal(await go(), 0);
+  } finally { globalThis.fetch = real; }
+  assert.equal(MOVES.m.size, 0);
+  assert.ok(asked.every((x) => x.endsWith("Bearer tok")));
+  assert.match(said[0], new RegExp(`goes in ${other(a)}`));
+  assert.match(said[1], /No changes/);
+  v = await open();
+  const now = (x) => month(v).find((y) => y.date === x.date && y.name === x.name && y.cents === x.cents).category;
+  assert.deepEqual([now(a), now(b)], [to(a).category, b.category]);
+  run("sorting", "off", "--phone");
+  assert.equal((await open()).sorts, null);
 });

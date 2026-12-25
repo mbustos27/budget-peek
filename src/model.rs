@@ -414,17 +414,17 @@ fn payoff_view(b: &Budget, p: &Payoff, today: NaiveDate) -> Option<PayoffView> {
     })
 }
 
-/// "$1,234.50", "1234.5" or "1234" to cents.
+/// "$1,234.50", "1234.5", "1234" or ".50" to cents.
 pub fn parse_money(s: &str) -> Result<i64, String> {
     let bad = || format!("\"{s}\" is not an amount. Examples: 45, 612.40, $1,040.00");
     let t: String = s.trim().chars().filter(|c| *c != '$' && *c != ',').collect();
     let (whole, frac) = t.split_once('.').unwrap_or((&t, ""));
     let digits = |x: &str| x.chars().all(|c| c.is_ascii_digit());
-    if whole.is_empty() || whole.len() > 10 || !digits(whole) || frac.len() > 2 || !digits(frac) {
+    if (whole.is_empty() && frac.is_empty()) || whole.len() > 10 || !digits(whole) || frac.len() > 2 || !digits(frac) {
         return Err(bad());
     }
     let cents: i64 = format!("{frac:0<2}").parse().map_err(|_| bad())?;
-    Ok(whole.parse::<i64>().map_err(|_| bad())? * 100 + cents)
+    Ok(format!("0{whole}").parse::<i64>().map_err(|_| bad())? * 100 + cents)
 }
 
 /// Cents to "$1,234.50"; whole dollars drop the ".00".

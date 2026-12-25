@@ -26,6 +26,32 @@ sign-in again itself and answers nothing if a variable is missing. Seal and uplo
 `node tools/upload.mjs` does the later uploads: the page, the numbers and `worker.js`. It checks that the address asks for a sign-in before and after, and
 reads its token and names from the environment (listed at the top of the file).
 
+## Sorting from the phone
+
+Off at first. When it is on, a tap on a purchase on the web copy can move it to another category. The page encrypts the
+change with your key and leaves it in a Cloudflare KV namespace. Your computer collects it, makes the change and removes
+it, so the numbers follow with the next update. Until then the purchase says where it goes.
+
+1. In Cloudflare, make a KV namespace and add it to the Worker as a binding named `MOVES`.
+2. Give the upload token **Account, Workers KV Storage, Edit** as well. That covers all KV storage in the account.
+3. Run `peek sorting on --phone`, then seal and upload.
+4. Before each later update, run `node tools/moves.mjs`. It needs the namespace's id in `BUDGET_MOVES`, and the same
+   token and account as the upload.
+
+Only a signed-in person can leave a change, and only through the page itself. A change that waits 30 days is dropped.
+`peek sorting off --phone` and an upload take it off the page; removing the binding closes it at the Worker.
+
+## Sign in with a passkey
+
+Cloudflare Access can take a passkey, saved on a phone or in a password manager, in place of the emailed code.
+
+1. In Zero Trust, open Integrations, Identity providers, and add **Passkeys**.
+2. Open Access controls, Applications, the budget's application, Login methods. Add Passkeys beside One-time PIN, and turn instant authentication off, or the sign-in page is skipped.
+3. On the phone, open the budget and press **Add a passkey** at the bottom. It signs out and opens the sign-in page.
+4. Press **Sign in with a passkey**, then **Don't have a passkey? Set one up**.
+
+A passkey replaces the emailed code only. The budget key is still needed once on each device.
+
 ## A phone alert
 
 One notification when the balance will not cover the dated bills before the next paycheck, once for each paycheck. It holds

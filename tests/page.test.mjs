@@ -97,6 +97,22 @@ test("an over week names the day the next one starts", () => {
   assert.doesNotMatch(see("left-sub").textContent, /next week/);
 });
 
+test("a new week without purchases says so, until its first one is loaded", () => {
+  const { run, see } = page("2026-12-25T07:20:00");
+  const week = { left_cents: 58200, pay_cents: 85000, share_cents: 0, topup_cents: 0, paycheck: null };
+  const at = (through, cents) => {
+    see("price").value = "";
+    run("hero(v)", { week, season: null, weekly_pay_cents: 85000, left_week_cents: 58200, spending: { through, periods: [{ from: "2026-12-25", to: "2026-12-31", everyday_cents: cents }] } });
+    return [see("hero-h").textContent, see("left-sub").textContent];
+  };
+  let [head, sub] = at("2026-12-24", 0);
+  assert.equal(head, "Left each week");
+  assert.match(sub, /No purchases from this week are loaded yet, only through Dec 24\.$/);
+  [head, sub] = at("2026-12-25", 500);
+  assert.equal(head, "Left this week");
+  assert.doesNotMatch(sub, /loaded yet/);
+});
+
 test("the spending card lists the newest purchases, one day at a time when a day is picked, and the plan only by month", () => {
   const { run, see } = page("2026-12-20T09:00:00"), buy = (date, name, cents, category = "Dining out") => ({ date, name, cents, category, covered: false });
   const p = { label: "This week", from: "2026-12-18", to: "2026-12-24", cents: 6000, covered_cents: 0, everyday_cents: 6000, days: [1000, 2000, 3000, 0, 0, 0, 0], categories: [], before: null,
@@ -165,4 +181,24 @@ test("the notice says short of the bills, or below zero, and nothing when the mo
   assert.equal(said(30000, 40000), "Checking is $100 short of the bills due before the Dec 31 paycheck.");
   assert.equal(said(-4510, 0), "Checking is $45.10 below zero.");
   assert.equal(said(-4510, 40000), "Checking is $45.10 below zero, and $400 of bills come out before the Dec 31 paycheck.");
+});
+
+test("a week's bar shows whole dollars, and a short form once they no longer fit", () => {
+  const { run } = page();
+  assert.deepEqual([0, 63638, 176000, 999949, 1000000, 1234500, 12345678].map((c) => run("brief(v)", c)), ["$0", "$636", "$1,760", "$9,999", "$10K", "$12.3K", "$123K"]);
+});
+
+test("the kept copy opens when the server fails, and never hides a new page or a sign-in", async () => {
+  let answer, on = {}, kept = "old";
+  const cache = { match: async () => ({ kept }), put: async (_, r) => { kept = r.body; }, addAll: async () => {} };
+  const c = vm.createContext({ URL, Date, Promise, setTimeout, clearTimeout, location: { origin: "https://peek.example" }, caches: { open: async () => cache }, fetch: async () => answer(), self: { addEventListener: (n, f) => { on[n] = f; } } });
+  vm.runInContext(readFileSync(join(import.meta.dirname, "../assets/sw.js"), "utf8"), c);
+  const open = async (r) => { answer = r; let got; on.fetch({ request: { url: "https://peek.example/", method: "GET" }, respondWith: (p) => { got = p; } }); return got; };
+  const real = (status, type = "basic") => ({ status, ok: status === 200, type, body: "new", clone() { return this; } });
+  assert.deepEqual(await open(() => real(503)), { kept: "old" }, "a server error");
+  assert.deepEqual(await open(() => { throw new Error("no connection"); }), { kept: "old" });
+  assert.equal((await open(() => real(0, "opaqueredirect"))).type, "opaqueredirect", "the sign-in");
+  assert.equal(kept, "old");
+  assert.equal((await open(() => real(200))).body, "new");
+  assert.equal(kept, "new");
 });

@@ -1,10 +1,10 @@
 // budget-peek window: the plan, the dated bills, and what starts the page.
 "use strict";
 
-async function api(method, path) {
+async function api(method, path, body) {
   let r;
   try {
-    r = await fetch(path, { method, headers: { "X-Budget-Peek": "1" } });
+    r = await fetch(path, { method, headers: { "X-Budget-Peek": "1" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   } catch (_) {
     throw new Error("The window's server is not running. `peek ui` starts it.");
   }
@@ -130,14 +130,60 @@ function draw(v) {
   S.shown = now;
   paint(b);
   back();
+  if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => { if (all.length && S.view === v) { S.waiting = [...all, ...S.waiting]; if (!S.sorting) repaint(); } }).catch(() => {});
 }
 
 function paint(b) {
   hero(b); pot(b); payday(b); recap(b); balances(b); spending(b); month(b); soon(b);
 }
 
+/** The categories a tapped purchase can go to. Null where the page cannot change anything. */
+const sorts = () => (S.view && !S.view.sample && S.view.sorts) || null;
+
+/** On the web copy a change waits for the computer that makes the budget. Until then its row says where it goes. */
+const waits = (x) => S.waiting.findLast(({ move: m }) => m.name === x.name && (m.always || (m.date === x.date && m.cents === x.cents)));
+
+function repaint() {
+  const back = keepFocus();
+  S.sorting = null;
+  spending(S.view.budget);
+  back();
+}
+
+async function leave(body, said) {
+  const it = await globalThis.budgetPeekSend.send({ move: body });
+  S.waiting.push(it);
+  repaint();
+  const undo = el("button", { type: "button", class: "quiet", text: "Undo" });
+  undo.addEventListener("click", async () => {
+    undo.disabled = true;
+    try {
+      await globalThis.budgetPeekSend.send({ undo: it.id });
+      S.waiting = S.waiting.filter((x) => x !== it);
+      repaint();
+      $("sorted").replaceChildren("Taken back.");
+    } catch (e) { undo.disabled = false; $("sorted").replaceChildren(e.message, " ", undo); }
+  });
+  $("sorted").replaceChildren(said, " ", undo);
+}
+
+/** Sends one move, or its undo, and shows the page with it. */
+async function move(path, body, said) {
+  if (globalThis.budgetPeekSend) return leave(body, `${calm(body.name)} goes in ${body.category} with the next update.`);
+  await api("POST", path, body);
+  S.sorting = null;
+  await refresh();
+  $("sorted").replaceChildren(said, " ");
+  if (body) {
+    const back = el("button", { type: "button", class: "quiet", text: "Undo" });
+    back.addEventListener("click", () => { back.disabled = true; move("/api/unsort", null, "Moved back.").catch((e) => $("sorted").replaceChildren(e.message)); });
+    $("sorted").append(back);
+  }
+}
+
 async function refresh() {
-  if (S.closed || document.hidden) return;
+  // An open choice stays put; the next look comes 20 seconds later.
+  if (S.closed || document.hidden || (S.sorting && S.sorting.isConnected && S.sorting.open)) return;
   try { draw(await api("GET", "/api/budget")); } catch (e) { $("wait").hidden = true; status(e.message, true); }
 }
 

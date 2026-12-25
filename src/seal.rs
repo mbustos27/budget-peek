@@ -55,24 +55,67 @@ fn normal(k: &str) -> String {
         .collect()
 }
 
-/// JSON with the salt, nonce and ciphertext. Both are new every time.
-pub fn seal(key: &str, plain: &[u8]) -> Result<String, String> {
-    let (salt, iv) = (random::<16>()?, random::<12>()?);
+fn derive(key: &str, salt: &[u8]) -> Result<aead::LessSafeKey, String> {
     let mut k = [0u8; 32];
     pbkdf2::derive(
         pbkdf2::PBKDF2_HMAC_SHA256,
         ROUNDS.try_into().expect("not zero"),
-        &salt,
+        salt,
         normal(key).as_bytes(),
         &mut k,
     );
+    let k = aead::UnboundKey::new(&aead::AES_256_GCM, &k).map_err(|_| "The key could not be used.".to_string())?;
+    Ok(aead::LessSafeKey::new(k))
+}
+
+/// JSON with the salt, nonce and ciphertext. Both are new every time.
+pub fn seal(key: &str, plain: &[u8]) -> Result<String, String> {
+    seal_as(key, plain, AAD)
+}
+
+/// `aad` says what the text is, so one kind is never taken for another.
+pub(crate) fn seal_as(key: &str, plain: &[u8], aad: &[u8]) -> Result<String, String> {
+    let (salt, iv) = (random::<16>()?, random::<12>()?);
     let failed = |_| "The budget could not be encrypted.".to_string();
-    let sealing = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &k).map_err(failed)?);
+    let sealing = derive(key, &salt)?;
     let mut data = plain.to_vec();
     sealing
-        .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(iv), aead::Aad::from(AAD), &mut data)
+        .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(iv), aead::Aad::from(aad), &mut data)
         .map_err(failed)?;
     Ok(serde_json::json!({ "v": 1, "salt": STANDARD.encode(salt), "iv": STANDARD.encode(iv), "data": STANDARD.encode(data) }).to_string())
+}
+
+/// Opens what the page sealed. Making a key from a salt is slow on purpose, so the last one is kept.
+pub struct Opener {
+    key: String,
+    last: Option<(Vec<u8>, aead::LessSafeKey)>,
+}
+
+impl Opener {
+    pub fn new(key: String) -> Self {
+        Opener { key, last: None }
+    }
+
+    pub fn open(&mut self, text: &str, aad: &[u8]) -> Result<Vec<u8>, String> {
+        let bad = || "It does not open with this key.".to_string();
+        let v: serde_json::Value = serde_json::from_str(text).map_err(|_| bad())?;
+        let part = |n: &str| v[n].as_str().and_then(|s| STANDARD.decode(s).ok()).ok_or_else(bad);
+        let (salt, iv, mut data) = (part("salt")?, part("iv")?, part("data")?);
+        if v["v"] != 1 {
+            return Err(bad());
+        }
+        let nonce = aead::Nonce::try_assume_unique_for_key(&iv).map_err(|_| bad())?;
+        let key = match self.last.take().filter(|(s, _)| *s == salt) {
+            Some((_, k)) => k,
+            None => derive(&self.key, &salt)?,
+        };
+        let out = key
+            .open_in_place(nonce, aead::Aad::from(aad), &mut data)
+            .map(|x| x.to_vec())
+            .map_err(|_| bad());
+        self.last = Some((salt, key));
+        out
+    }
 }
 
 const ICON_180: &[u8] = include_bytes!("../assets/icon-180.png");
