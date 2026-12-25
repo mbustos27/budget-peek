@@ -67,6 +67,7 @@ adidas	Adidas Originals	clothes,shopping
 adidasoriginal	Adidas Originals	clothes
 adidasoriginals	Adidas Originals	clothes
 admiral	Admiral	convenience
+adobe	Adobe	streaming
 advanceautoparts	Advance Auto Parts	car
 advocatehealthcare	Advocate Health Care	health
 aerie	Aerie	clothes
@@ -82,6 +83,7 @@ agnesb	Agnès B.	clothes
 aiden	Aiden by Best Western	travel
 aidenbybestwestern	Aiden by Best Western	travel
 aidenhotel	Aiden by Best Western	travel
+airbnb	Airbnb	travel
 airliquide	Air Liquide	fuel
 aixam	Aixam	car
 aladdinseatery	Aladdin's Eatery	eating
@@ -106,6 +108,7 @@ alice	Alice	eating
 aliceolivia	Alice + Olivia	clothes
 alicepizza	Alice	eating
 alicepizzaaltaglio	Alice	eating
+aliexpress	AliExpress	shopping
 alila	Alila	travel
 allanticovinaio	All'Antico Vinaio	eating
 allbirds	Allbirds	clothes
@@ -146,6 +149,7 @@ amctheater	AMC	fun
 amctheaters	AMC	fun
 amctheatre	AMC	fun
 amctheatres	AMC	fun
+americanair	American Airlines	travel
 americanautomobileassociation	American Automobile Association	travel
 americandeli	American Deli	eating
 americaneagleoutfitters	American Eagle Outfitters	clothes
@@ -208,6 +212,7 @@ applebeesbarandgrill	Applebee's	eating
 applebeesgrillandbar	Applebee's	eating
 applebeesneighborhoodbarandgrill	Applebee's	eating
 applebeesneighborhoodgrillandbar	Applebee's	eating
+applebill	Apple	streaming
 applegreen	Applegreen	convenience,fuel
 applegreenelectric	Applegreen Electric	charging
 applestore	Apple Store	electronics
@@ -256,9 +261,11 @@ athletico	Athletico Physical Therapy	health
 athleticophysicaltherapy	Athletico Physical Therapy	health
 athome	At Home	home
 atiphysicaltherapy	ATI Physical Therapy	health
+attbill	AT&T	phone
 atticsalt	Attic Salt	shopping
 attmobile	AT&T	phone
 attmobility	AT&T	phone
+attpayment	AT&T	phone
 attwireless	AT&T	phone
 atwoods	Atwoods	general
 aubade	Aubade	clothes
@@ -266,6 +273,7 @@ aubonpain	Au Bon Pain	eating
 aubuchonhardware	Aubuchon Hardware	home
 audemarspiguet	Audemars Piguet	clothes
 audi	Audi	car
+audible	Audible	streaming
 aunteajenny	Auntea Jenny	coffee
 auntieannes	Auntie Anne's	eating
 auntieannespretzels	Auntie Anne's	eating
@@ -631,6 +639,7 @@ canda	C&A	clothes
 candlewoodsuites	Candlewood Suites	travel
 candytyme	Candy Tyme	snacks
 canopy	Canopy	travel
+canva	Canva	streaming
 capriottis	Capriotti's	eating
 capriottissandwichshop	Capriotti's	eating
 captainds	Captain D's	eating
@@ -769,6 +778,7 @@ clarks	Clarks	clothes
 clarksoneyecare	Clarkson Eyecare	health
 clarkspumpnshop	Clark's Pump-N-Shop	convenience
 classiccollision	Classic Collision	car
+claudeaisubscription	Claude	streaming
 claudiepierlot	Claudie Pierlot	clothes
 cleaneatz	Clean Eatz	coffee
 cleanenergy	Clean Energy Fuels	fuel
@@ -815,6 +825,8 @@ columbia	Columbia	clothes
 columbus	Columbus Café	coffee
 columbuscafe	Columbus Café	coffee
 columbuscafeandco	Columbus Café	coffee
+comcast	Xfinity	internet
+comcastxfinity	Xfinity	internet
 comfortdental	Comfort Dental	health
 comfortinn	Comfort Inn	travel
 comfortinnandsuites	Comfort Inn & Suites	travel
@@ -895,6 +907,7 @@ cruizers	Refuel	convenience
 crumblcookies	Crumbl Cookies	snacks
 crunch	Crunch Fitness	fitness
 crunchfitness	Crunch Fitness	fitness
+crunchyroll	Crunchyroll	streaming
 cspire	C Spire	phone
 ctown	C-Town Supermarkets	groceries
 ctownsupermarkets	C-Town Supermarkets	groceries
@@ -906,6 +919,7 @@ cupra	Cupra	car
 curiocollection	Curio Collection by Hilton	travel
 curiocollectionbyhilton	Curio Collection by Hilton	travel
 curves	Curves	fitness
+cvs	CVS Pharmacy	health
 cvspharmacy	CVS Pharmacy	health
 cyclebar	CycleBar	fitness
 cyclegear	Cycle Gear	clothes
@@ -939,6 +953,7 @@ davidyurman	David Yurman	clothes
 davinails	DaVi Nails	beauty
 daylightdonuts	Daylight Donuts	eating
 daysinn	Days Inn	travel
+ddoordash	DoorDash	eating
 dds	dd's Discounts	general
 ddsdiscounts	dd's Discounts	general
 defacto	DeFacto	clothes
@@ -950,6 +965,8 @@ delfriscos	Del Frisco's Double Eagle Steakhouse	eating
 delfriscosdoubleeaglesteakhouse	Del Frisco's Double Eagle Steakhouse	eating
 delifrance	Délifrance	snacks
 delta	Delta	fuel,travel
+deltaair	Delta	travel
+deltaairlines	Delta	travel
 deltaco	Del Taco	eating
 deltahotels	Delta Hotels	travel
 deltasonic	Delta Sonic	car,convenience,fuel
@@ -992,6 +1009,7 @@ dior	Dior	clothes
 dippindots	Dippin' Dots	snacks
 diptyque	Diptyque'	beauty
 dirtcheap	Dirt Cheap	general
+discordnitromonthly	Discord	streaming
 discountdrugmart	Discount Drug Mart	health
 discounttire	Discount Tire	car
 discovery	Discovery	car
@@ -1058,6 +1076,7 @@ drafthousecinema	Alamo Drafthouse Cinema	fun
 dreamdinners	Dream Dinners	groceries
 dressbarn	Dress Barn	clothes
 drmartens	Dr. Martens	clothes
+dropbox	Dropbox	streaming
 druryinnandsuites	Drury Inn & Suites	travel
 drybar	Drybar	beauty
 dsautomobiles	DS Automobiles	car
@@ -1102,6 +1121,7 @@ eastofchicagopizza	East of Chicago Pizza	eating
 easyhotel	easyHotel	travel
 eataly	Eataly	groceries
 eatnpark	Eat'n Park	eating
+ebay	eBay	shopping
 ebgames	GameStop	shopping
 ecco	Ecco	clothes
 eccoshoes	Ecco	clothes
@@ -1170,6 +1190,7 @@ etam	Etam	clothes
 etamlingerie	Etam	clothes
 ethanallen	Ethan Allen	home
 etro	ETRO	clothes
+etsy	Etsy	shopping
 eurocafe	Euro Café	coffee
 euronics	Euronics	electronics
 euronicscentre	Euronics	electronics
@@ -1191,6 +1212,7 @@ everythingbutwater	Everything But Water	clothes
 evgateway	EvGateway	charging
 evgo	EVgo	charging
 executiveresidency	Executive Residency	travel
+expedia	Expedia	travel
 expediacruises	Expedia Cruises	travel
 expediacruiseshipcenters	Expedia Cruises	travel
 expert	Expert	electronics
@@ -1223,6 +1245,7 @@ familyfare	Family Fare	groceries
 famousdaves	Famous Dave's	eating
 famousdavesbbq	Famous Dave's	eating
 famousfootwear	Famous Footwear	clothes
+fandango	Fandango	fun
 fanniemay	Fannie May	snacks
 fantasticsams	Fantastic Sams	beauty
 fareway	Fareway	groceries
@@ -1351,6 +1374,7 @@ gapbody	Gap Body	clothes
 gapfactory	Gap Factory	clothes
 gapfactorystore	Gap Factory	clothes
 gapkids	Gap Kids	clothes
+gapoutlet	Gap Outlet	clothes
 garage	Garage	clothes
 garagerenault	Renault	car
 gardenridge	At Home	home
@@ -1432,6 +1456,11 @@ goodyear	Goodyear	car
 goodyearautoservicecenter	Goodyear	car
 goodyearcommercialtireandservicecenters	Goodyear	car
 goodys	Goody's	general
+googlegoogleone	Google One	streaming
+googleone	Google One	streaming
+googleyoutube	YouTube	streaming
+googleyoutubepremi	YouTube Premium	streaming
+googleyoutubepremium	YouTube Premium	streaming
 gordmans	Gordmans	general
 gordonfoodservice	Gordon Food Service Store	groceries
 gordonfoodservicemarketplace	Gordon Food Service Store	groceries
@@ -1440,6 +1469,8 @@ gorjana	Gorjana	clothes
 graduate	Graduate	travel
 graeters	Graeter's	snacks
 graff	Graff	clothes
+grammarly	Grammarly	streaming
+grammarlyco	Grammarly	streaming
 granado	Granado	beauty
 grandhyatt	Grand Hyatt	travel
 grandline	Grand Line	home
@@ -1538,6 +1569,7 @@ havertys	Havertys	home
 hawksmoor	Hawksmoor	eating
 hawthornsuites	Hawthorn Suites	travel
 hay	HAY	home
+hbomax	HBO Max	streaming
 healthcareclinic	Walgreens Healthcare Clinic	health
 healthmart	Health Mart	health
 healthmartpharmacy	Health Mart	health
@@ -1589,6 +1621,7 @@ home	@HOME	travel
 home2	Home2 Suites	travel
 home2suites	Home2 Suites	travel
 homebase	Homebase	home
+homedepot	The Home Depot	home
 homegoods	HomeGoods	home
 homeofeconomy	Home of Economy	general
 homeoutlet	Home Outlet	home
@@ -1701,6 +1734,7 @@ innoutburgers	In-N-Out Burger	eating
 innsidebymelia	INNSiDE by Meliá	travel
 innsidehotel	INNSiDE by Meliá	travel
 insomniacookies	Insomnia Cookies	snacks
+instacart	Instacart	groceries
 instyle	The SALON by InStyle	beauty
 intercontinental	InterContinental	travel
 intercontinentalhotelsandresorts	InterContinental	travel
@@ -1771,6 +1805,7 @@ jeremiahsitalianice	Jeremiah's Italian Ice	snacks
 jeromesfurniture	Jerome's Furniture	home
 jerseymikessubs	Jersey Mike's Subs	eating
 jet	JET	fuel
+jetblue	JetBlue	travel
 jetspizza	Jet's Pizza	eating
 jewelosco	Jewel-Osco	groceries
 jiffylube	Jiffy Lube	car
@@ -1886,6 +1921,8 @@ kilwins	Kilwins	snacks
 kimpton	Kimpton	travel
 kims	Kim's Convenience Store	convenience
 kimsconveniencestore	Kim's Convenience Store	convenience
+kindlesvcs	Kindle	shopping
+kindleunltd	Kindle Unlimited	streaming
 kineyamugimaru	Kineya Mugimaru	eating
 kingkullen	King Kullen	groceries
 kings	Kings	groceries
@@ -2285,6 +2322,7 @@ michaelkors	Michael Kors	clothes
 michaels	Michaels	shopping
 michaelsstores	Michaels	shopping
 microcenter	Micro Center	electronics
+microsoftxbox	Xbox	games
 microtel	Microtel	travel
 microtelinn	Microtel	travel
 microtelinnandsuites	Microtel Inn & Suites	travel
@@ -2309,6 +2347,7 @@ mini	Mini	car
 minimart	Lukoil Mini-Mart	convenience
 miniso	Miniso	general
 minitmart	Minit Mart	convenience
+mintmobile	Mint Mobile	phone
 minuteclinic	MinuteClinic	health
 mipueblo	Cardenas	groceries
 mipueblofoodcenter	Cardenas	groceries
@@ -2437,7 +2476,6 @@ neste	Neste	fuel
 nesteoil	Neste	fuel
 nestletollhousecafe	Great American Cookies	eating
 netflix	Netflix	streaming
-netflixcom	Netflix	streaming
 neuhaus	Neuhaus	snacks
 newbalance	New Balance	clothes
 newmotion	Shell Recharge	charging
@@ -2542,6 +2580,8 @@ ontheborder	On The Border	eating
 ontherun	On the Run	convenience
 opconnect	opconnect	charging
 opel	Opel	car
+openai	OpenAI	streaming
+openaichatgptsubscr	ChatGPT	streaming
 oppo	Oppo	phone
 opticalia	Opticalia	health
 optimum	Optimum	phone
@@ -2605,6 +2645,7 @@ papamurphys	Papa Murphy's	eating
 papamurphyspizza	Papa Murphy's	eating
 papersource	Paper Source	shopping
 papparich	PappaRich	eating
+paramountplus	Paramount+	streaming
 parfois	Parfois	clothes
 parisbaguette	Paris Baguette	snacks
 parisbaguettecafe	Paris Baguette	snacks
@@ -2620,6 +2661,8 @@ pastini	Pastini	eating
 patagonia	Patagonia	clothes
 patekphilippe	Patek Philippe	clothes
 patelbrothers	Patel Brothers	groceries
+patreon	Patreon	streaming
+patreonmembership	Patreon	streaming
 patroni	Patroni	eating
 paul	Paul	snacks
 paulsmith	Paul Smith	clothes
@@ -2635,6 +2678,8 @@ pdq	PDQ	eating
 peachwave	Peachwave	snacks
 peachwavefrozenyogurtandgelato	Peachwave	snacks
 peachwaveselfservefrozenyogurt	Peachwave	snacks
+peacock	Peacock	streaming
+peacocktv	Peacock	streaming
 pearlevision	Pearle Vision	health
 peets	Peet's Coffee	coffee
 peetscoffee	Peet's Coffee	coffee
@@ -2737,6 +2782,7 @@ planetsmoothie	Planet Smoothie	eating
 platoscloset	Plato's Closet	clothes
 playabowls	Playa Bowls	eating
 playitagainsports	Play It Again Sports	shopping
+playstation	PlayStation	games
 playstationnetwork	PlayStation	games
 poggenpohl	Poggenpohl	home
 points	Point S	car
@@ -2758,6 +2804,7 @@ porsche	Porsche	car
 porschedesign	Porsche Design	clothes
 portillos	Portillo's	eating
 portofsubs	Port of Subs	eating
+postmates	Postmates	eating
 postoshell	Shell	fuel
 potatocorner	Potato Corner	eating
 potbelly	Potbelly	eating
@@ -2817,6 +2864,7 @@ qualitymart	Quality Mart	convenience
 questdiagnostics	Quest Diagnostics	health
 quickchek	QuickChek	convenience,fuel
 quickly	Quickly	coffee
+quickquack	Quick Quack Car Wash	car
 quickquackcarwash	Quick Quack Car Wash	car
 quicksilver	Quiksilver	clothes
 quiksilver	Quiksilver	clothes
@@ -2941,6 +2989,7 @@ robeks	Robeks	eating
 robertgraham	Robert Graham	clothes
 robertocavalli	Roberto Cavalli	clothes
 robertostacoshop	Roberto's Taco Shop	eating
+roblox	Roblox	games
 rochebobois	Roche Bobois	home
 rochesterregionalhealthlaboratories	RRH Laboratories	health
 rochesterregionalhealthurgentcare	RRH Urgent Care	health
@@ -2975,6 +3024,7 @@ rosebakeshop	Rose Bakeshop	snacks
 roses	Roses	general
 rosewood	Rosewood	travel
 ross	Ross	general
+rossstores	Ross	general
 rotimodernmediterranean	Rōti Modern Mediterranean	eating
 rottenrobbie	Rotten Robbie	convenience,fuel
 round1	Round1	fun
@@ -3114,6 +3164,7 @@ sharetea	Sharetea	coffee
 sharis	Shari's	eating
 shaws	Shaw's	groceries
 sheetz	Sheetz	convenience,fuel
+shein	Shein	clothes
 shell	Shell	car,convenience,fuel
 shellaustralia	Shell	fuel
 shellcarwash	Shell	car
@@ -3246,6 +3297,8 @@ sonycenter	Sony Centre	electronics
 sonycentre	Sony Centre	electronics
 soulcycle	SoulCycle	fitness
 sourdoughandco	Sourdough & Co.	eating
+southwes	Southwest	travel
+southwestair	Southwest	travel
 spaceage	Space Age	fuel
 spangles	Spangles	eating
 spanx	Spanx	clothes
@@ -3255,7 +3308,7 @@ sparkbyhilton	Spark by Hilton	travel
 sparni	Spar	convenience
 specsavers	Specsavers	health
 specsaversopticians	Specsavers	health
-spectrum	Spectrum	phone
+spectrum	Spectrum	internet
 speedee	SpeeDee	car
 speedeeoilchangeandautoservice	SpeeDee	car
 speedway	Speedy Café	car,convenience,eating,fuel
@@ -3459,6 +3512,7 @@ telepizza	Telepizza	eating
 tempo	Tempo by Hilton	travel
 tempobyhilton	Tempo by Hilton	travel
 tempurpedic	Tempur-Pedic	home
+temu	Temu	shopping
 tendergreens	Tender Greens	eating
 tensecondsricenoodle	Ten Seconds Yunnan Rice Noodle	eating
 tensecondsyunnanricenoodle	Ten Seconds Yunnan Rice Noodle	eating
@@ -3574,6 +3628,7 @@ thombrowne	Thom Browne	clothes
 thorntons	Thorntons	convenience,fuel
 thrifty	Thrifty	travel
 thriftycarrental	Thrifty	travel
+ticketmaster	Ticketmaster	fun
 tidalwaveautospa	Tidal Wave Auto Spa	car
 tierramiacoffee	Tierra Mia Coffee	coffee
 tiffany	Tiffany & Company	clothes
@@ -3582,6 +3637,7 @@ tiffanys	Tiffany & Company	clothes
 tigermart	Tiger Mart	convenience
 tigersugar	Tiger Sugar	coffee
 tijuanaflats	Tijuana Flats	eating
+tiktokshop	TikTok Shop	shopping
 tillys	Tillys	clothes
 timberland	Timberland	clothes
 timespharmacy	Times Supermarkets	health
@@ -3603,6 +3659,7 @@ tjmaxx	TJ Maxx	general
 tkkfriedchicken	TKK Fried Chicken	eating
 tlclasereyecenters	TLC Laser Eye Centers	health
 tmobile	T-Mobile US	phone
+tmobilepostpaid	T-Mobile	phone
 tmobileus	T-Mobile US	phone
 tods	Tod's	clothes
 togos	Togo's	eating
@@ -3707,7 +3764,10 @@ twohandscorndog	Two Hands Corn Dog	eating
 twohandscorndogs	Two Hands Corn Dog	eating
 twohandsseoulfreshcorndogs	Two Hands Corn Dog	eating
 typo	Typo	shopping
+uber	Uber	rides
+uber1eats	Uber Eats	eating
 ubereats	Uber Eats	eating
+uberone	Uber One	rides
 ubertrip	Uber	rides
 udffuel	UDF Fuel	fuel
 udffuels	UDF Fuel	fuel
@@ -3728,6 +3788,7 @@ underarmour	Under Armour	clothes
 underarmouryouth	Under Armour Youth	clothes
 uniformdestination	Uniform Destination	clothes
 uniqlo	Uniqlo	clothes
+unitedairlines	United	travel
 unitedcolorsofbenetton	United Colors of Benetton	clothes
 uniteddairyfarmers	UDF Fuel	convenience,fuel
 unitedgroceryoutlet	United Grocery Outlet	groceries
@@ -3786,6 +3847,7 @@ velvettaco	Velvet Taco	eating
 verabradley	Vera Bradley	clothes
 verizon	Verizon	phone
 verizonauthorizedretailer	Verizon	phone
+verizonwireless	Verizon	phone
 veromoda	Vero Moda	clothes
 versace	Versace	clothes
 vertbaudet	Vertbaudet	clothes
@@ -3825,6 +3887,7 @@ vomfass	vomFASS	groceries
 vons	Vons	groceries
 voodoodoughnut	Voodoo Doughnut	eating
 vuori	Vuori	clothes
+vzwrlss	Verizon	phone
 wabagrill	WaBa Grill	eating
 wacoal	Wacoal	clothes
 wafflecabin	Waffle Cabin	eating
@@ -3840,10 +3903,10 @@ walgreenshealthcareclinic	Walgreens Healthcare Clinic	health
 walgreenspharmacy	Walgreens	health
 walmart	Walmart	general,groceries
 walmartautocarecenter	Walmart Auto Care Center	car
-walmartcom	Walmart	general
 walmartdemexico	Walmart Supercenter	groceries
 walmartenergy	Walmart Energy	charging
 walmartgardencenter	Walmart Garden Center	home
+walmartmember	Walmart+	streaming
 walmartneighborhoodmarket	Walmart Neighborhood Market	groceries
 walmartpharmacy	Walmart Pharmacy	health
 walmartsupercenter	Walmart Supercenter	groceries
@@ -3942,7 +4005,7 @@ wyndham	Wyndham	travel
 wyndhamgarden	Wyndham Garden	travel
 wyndhamgrand	Wyndham Grand	travel
 wyndhamhotel	Wyndham	travel
-xfinity	Xfinity	phone
+xfinity	Xfinity	internet
 xgolf	X Golf	fitness
 xianfamousfoods	Xi'an Famous Foods	eating
 xiaomi	Xiaomi	phone

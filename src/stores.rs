@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 /// Each kind of store, and the words a budget's own category for it can have. The first word that fits wins.
-const WORDS: [(&str, &[&str]); 23] = [
+const WORDS: [(&str, &[&str]); 24] = [
     ("groceries", &["grocer", "supermarket", "food"]),
     ("eating", &["dining", "restaurant", "eating", "takeout", "food"]),
     ("coffee", &["coffee", "cafe", "snack", "dining", "restaurant", "eating"]),
@@ -28,6 +28,7 @@ const WORDS: [(&str, &[&str]); 23] = [
     ("travel", &["travel", "vacation"]),
     ("pets", &["pet"]),
     ("phone", &["phone", "cell", "mobile"]),
+    ("internet", &["internet", "utilities", "phone"]),
     ("streaming", &["subscription", "streaming", "entertainment"]),
     ("games", &["game", "entertainment", "hobby", "hobbies"]),
     ("rides", &["ride", "transport", "travel"]),
@@ -36,9 +37,12 @@ const WORDS: [(&str, &[&str]); 23] = [
 /// Written in front of the store's own name by the company that took the card.
 const IN_FRONT: [&str; 9] = ["sq", "tst", "py", "sp", "dd", "paypal", "pos", "debit", "purchase"];
 
+/// Names so short that they need this exception to stand for a store when more words follow.
+const SHORT: [&str; 11] = ["amc", "arco", "cvs", "etsy", "hulu", "ikea", "lyft", "temu", "uber", "ulta", "usps"];
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Store {
-    pub name: &'static str,
+    pub name: String,
     pub kinds: Vec<&'static str>,
 }
 
@@ -53,7 +57,7 @@ fn list() -> &'static HashMap<&'static str, Store> {
                 Some((
                     key,
                     Store {
-                        name,
+                        name: name.into(),
                         kinds: kinds.split(',').collect(),
                     },
                 ))
@@ -62,20 +66,36 @@ fn list() -> &'static HashMap<&'static str, Store> {
     })
 }
 
-/// The store a bank's name starts with. The most words that fit win, so "Costco Gas" is not Costco.
-pub fn find(merchant: &str) -> Option<&'static Store> {
+/// The words of a name, small and without marks, from the store's own name on.
+pub fn name_words(merchant: &str) -> Vec<String> {
     // Apostrophes and dots sit inside a name; every other mark parts two words.
-    let plain: String = merchant.to_lowercase().replace(['\'', '’', '.'], "").replace('&', " and ");
-    let mut words: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    // Toast takes cards for places that serve food, so a shop of the same name is another store.
-    let food = words.len() > 1 && words[0] == "tst";
-    while words.len() > 1 && IN_FRONT.contains(&words[0]) {
+    let web = merchant.to_lowercase().replace("www.", " ").replace(".com", " ");
+    let plain = web.replace(['\'', '’', '.'], "").replace('&', " and ");
+    let mut words: Vec<String> = plain
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(String::from)
+        .collect();
+    while words.len() > 1 && IN_FRONT.contains(&&*words[0]) {
         words.remove(0);
     }
+    words
+}
+
+/// A name the way stores.tsv keeps it.
+pub fn key(name: &str) -> String {
+    name_words(name).concat()
+}
+
+/// The store a bank's name starts with. The most words that fit win, so "Costco Gas" is not Costco.
+pub fn find(merchant: &str) -> Option<&'static Store> {
+    let words = name_words(merchant);
+    // Toast takes cards for places that serve food, so a shop of the same name is another store.
+    let food = merchant.get(..3).is_some_and(|x| x.eq_ignore_ascii_case("tst")) && !words.first().is_some_and(|w| w.starts_with("tst"));
     (1..=words.len().min(6)).rev().find_map(|n| {
         let key = words[..n].concat();
         // A short word such as "sun" starts too many names to say anything by itself.
-        (key.len() >= 5 || n == words.len() || n > 1 || words[n].chars().any(|c| c.is_ascii_digit()))
+        (key.len() >= 5 || SHORT.contains(&&*key) || n == words.len() || n > 1 || words[n].chars().any(|c| c.is_ascii_digit()))
             .then(|| list().get(&*key))
             .flatten()
             .filter(|s| !food || s.kinds.iter().any(|k| ["eating", "coffee", "snacks"].contains(k)))
@@ -110,9 +130,19 @@ pub struct New {
     pub text: String,
     pub cents: i64,
     pub date: chrono::NaiveDate,
-    /// What the list says, when it leaves one answer.
+    /// The one answer, when there is one.
     pub category: Option<String>,
-    pub store: Option<&'static Store>,
+    pub store: Option<Store>,
+    /// Who said so: the list, the map or the model.
+    pub by: Option<&'static str>,
+}
+
+impl New {
+    pub fn tell(&mut self, store: Store, own: &[String], by: &'static str) {
+        self.category = category(&store, own);
+        self.store = Some(store);
+        self.by = Some(by);
+    }
 }
 
 /// Every store no rule and no bank category covers, once each, the newest purchase of it.
@@ -125,14 +155,17 @@ pub fn new(s: &Spending, lines: &[&str]) -> Vec<New> {
         .filter(|p| p.category.is_empty() && !s.ignored(&p.merchant) && s.rule(p).is_none())
     {
         let Some(text) = store_text(&p.merchant) else { continue };
-        let store = find(&p.merchant);
-        let one = New {
+        let mut one = New {
             text: text.clone(),
             cents: p.cents,
             date: p.date,
-            category: store.and_then(|x| category(x, &own)),
-            store,
+            category: None,
+            store: None,
+            by: None,
         };
+        if let Some(x) = find(&p.merchant) {
+            one.tell(x.clone(), &own, "list");
+        }
         if found.get(&text).is_none_or(|o: &New| o.date < p.date) {
             found.insert(text, one);
         }
@@ -140,16 +173,16 @@ pub fn new(s: &Spending, lines: &[&str]) -> Vec<New> {
     found.into_values().collect()
 }
 
-/// Makes a rule for each store the list has one answer for. The same rule a tap makes, so a tap replaces it.
+/// Makes a rule for each store with one answer. The same rule a tap makes, so a tap replaces it.
 pub fn save(s: &mut Spending, new: &[New]) -> usize {
     let mut n = 0;
     for x in new {
-        if let (Some(category), Some(store)) = (&x.category, x.store) {
+        if let (Some(category), Some(store)) = (&x.category, &x.store) {
             n += 1;
             s.rules.push(Rule {
                 text: x.text.clone(),
                 category: category.clone(),
-                name: Some(store.name.into()),
+                name: Some(store.name.clone()),
                 ..Rule::default()
             });
         }
@@ -164,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_bank_name_finds_its_store() {
-        let name = |m: &str| find(m).map(|s| s.name);
+        let name = |m: &str| find(m).map(|s| &*s.name);
         for (bank, store) in [
             ("STARBUCKS STORE 01234 ANYTOWN", "Starbucks"),
             ("TST* CHILI'S 0042", "Chili's"),
@@ -178,6 +211,11 @@ mod tests {
             ("7-ELEVEN 01234", "7-Eleven"),
             ("AMAZON PRIME Amzn.com/bill", "Amazon Prime"),
             ("OLD NAVY 0123", "Old Navy"),
+            ("APPLE.COM/BILL 866-712-7753", "Apple"),
+            ("GOOGLE *YouTube", "YouTube"),
+            ("DD *DOORDASH DINER", "DoorDash"),
+            ("WWW.TARGET.COM", "Target"),
+            ("ARCO ANYTOWN", "Arco"),
         ] {
             assert_eq!(name(bank), Some(store), "{bank}");
         }

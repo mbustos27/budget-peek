@@ -2,6 +2,7 @@
 
 mod autostart;
 mod bank;
+mod guess;
 mod model;
 mod moves;
 mod push;
@@ -246,6 +247,7 @@ enum SpendCmd {
     /// List the rules.
     Rules,
     /// Print the stores without a category, and what the built-in list of store names says about each. Works offline.
+    /// `guess-with` adds helpers for the ones the list does not have.
     Guess {
         /// Make a rule for each one the list is clear about. `peek spend undo` takes them back.
         #[arg(long)]
@@ -253,6 +255,20 @@ enum SpendCmd {
         /// Print them as JSON, for a program that sorts the rest.
         #[arg(long, conflicts_with = "save")]
         json: bool,
+    },
+    /// Add helpers to `guess`: a map file for local stores, and a language model that Ollama runs on this computer.
+    /// Both are off at first. With nothing after it, prints which ones are on.
+    GuessWith {
+        /// A file of places from Overture Maps, one JSON object to a line.
+        #[arg(long)]
+        map: Option<std::path::PathBuf>,
+        #[arg(long, conflicts_with = "map")]
+        no_map: bool,
+        /// The name of a model Ollama already has. It is asked only about stores the list and the map leave open.
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long, conflicts_with = "model")]
+        no_model: bool,
     },
     /// Set the first day of the spending week, such as fri.
     WeekStart { day: chrono::Weekday },
@@ -895,25 +911,50 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
         SpendCmd::Guess { save, json } => {
             let budget = store::load(dir)?;
             let lines = budget.as_ref().map(|b| b.covered()).unwrap_or_default();
-            let new = stores::new(&s, &lines);
+            let mut new = stores::new(&s, &lines);
+            let missing = guess::Helpers::load(dir)?.help(&s, &lines, &mut new);
             if json {
+                missing.iter().for_each(|m| eprintln!("{m}"));
                 return serde_json::to_string_pretty(&new).map_err(|e| e.to_string());
             }
             if new.is_empty() {
                 return Ok("Every store has a category.".into());
             }
             let clear = new.iter().filter(|x| x.category.is_some()).count();
-            let rows = new.iter().map(|x| match (&x.category, x.store) {
-                (Some(c), Some(st)) => format!("{}: {} ({c})", x.text, st.name),
+            let rows = new.iter().map(|x| match (&x.category, &x.store) {
+                (Some(c), Some(st)) => format!("{}: {} ({c}, from the {})", x.text, st.name, x.by.unwrap_or("list")),
                 (_, Some(st)) => format!("{}: {}, which can be {}", x.text, st.name, st.kinds.join(" or ")),
-                _ => format!("{}: not in the list", x.text),
+                _ => format!("{}: not known", x.text),
             });
-            let said = rows.collect::<Vec<_>>().join("\n");
+            let said = rows.chain(missing).collect::<Vec<_>>().join("\n");
             if !save || clear == 0 {
                 return Ok(said);
             }
             let n = stores::save(&mut s, &new);
             format!("{said}\nSorted {n} of {}. `peek spend undo` takes it back.", new.len())
+        }
+        SpendCmd::GuessWith {
+            map,
+            no_map,
+            model,
+            no_model,
+        } => {
+            let mut h = guess::Helpers::load(dir)?;
+            let was = h.clone();
+            if let Some(p) = map {
+                let said = |e| format!("{} cannot be read: {e}", p.display());
+                std::fs::File::open(&p).map_err(said)?;
+                h.map = Some(std::path::absolute(&p).map_err(said)?);
+            }
+            if model.is_some() {
+                h.model = model;
+            }
+            h.map = h.map.filter(|_| !no_map);
+            h.model = h.model.filter(|_| !no_model);
+            if h != was {
+                h.save(dir)?;
+            }
+            return Ok(h.say());
         }
         SpendCmd::Undo => {
             let old = spend::previous(dir)?;

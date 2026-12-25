@@ -109,6 +109,8 @@ peek season set --usual 780 --line 1100
 - `peek line set phone --category Phone` marks a category as already paid for by a budget line.
 - `peek spend guess` looks up stores without a category in a built-in list of US store names, offline. `--save` sorts the
   ones it is clear about into your own categories.
+- `peek spend guess-with` adds [two optional helpers](docs/SORTING.md) for the stores that list does not have: a map file
+  for local shops, and a free language model on your own computer. Both are off at first.
 - `peek sorting on` lets a tap on a purchase move it to another category, in the window on this computer only, with an
   undo. `sort.log` in the data folder has a line for each move, and `peek sorting off` turns it off. The web copy can do it
   [from a phone](docs/WEB-COPY.md#sorting-from-the-phone) too.
