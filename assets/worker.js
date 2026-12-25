@@ -13,6 +13,7 @@ const FILES = {
   "/top.js": ["/top.js", "text/javascript; charset=utf-8"],
   "/spend.js": ["/spend.js", "text/javascript; charset=utf-8"],
   "/list.js": ["/list.js", "text/javascript; charset=utf-8"],
+  "/trip.js": ["/trip.js", "text/javascript; charset=utf-8"],
   "/app.js": ["/app.js", "text/javascript; charset=utf-8"],
   "/sw.js": ["/sw.js", "text/javascript; charset=utf-8"],
   "/hosted.js": ["/hosted.js", "text/javascript; charset=utf-8"],

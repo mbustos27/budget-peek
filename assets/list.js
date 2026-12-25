@@ -24,6 +24,7 @@ function shopping(b) {
   const sets = packs(open, can);
   $("list-sets").hidden = !sets.length;
   capped($("list-sets"), sets, 1, "");
+  tripBox(open, can);
   const priced = open.filter((x) => x.cents), sum = priced.reduce((n, x) => n + x.cents, 0), w = thisWeek(b);
   const left = w ? w.left - sum : 0;
   $("list-sum").textContent = !sum ? (open.length && can ? "Prices are optional. With one, the total shows here." : "")
@@ -38,7 +39,7 @@ const each = (o) => `${(per(o) < 10 ? tiniest : F2).format(per(o) / 100)} per ${
 
 /** A price that still counts today. A sale is over after its last day. */
 const lasts = (o) => !o.until || o.until >= today();
-const about = (o) => [o.title, o.note, o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
+const about = (o) => [o.title, o.note, o.ships ? "shipping only" : "", o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
 
 /** An item's prices, the best one first and the unconfirmed ones last. Sizes compare only in the same unit; without them the lowest price is the best. */
 function offers(x) {
@@ -74,6 +75,11 @@ function together(names) {
   return `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}`;
 }
 
+const listing = (a) => (a.length > 1 ? together(a) : a[0] || "");
+
+/** The lowest price an item has by itself, or 0. */
+const lowest = (x) => offers(x).all.filter((o) => !o.unconfirmed).reduce((n, o) => (n ? Math.min(n, o.cents) : o.cents), 0);
+
 /** A pack's price divided over its items by what they cost apart, so the total counts the pack once. */
 function split(cents, apart) {
   const all = apart.every(Boolean) ? apart : apart.map(() => 1), sum = all.reduce((n, x) => n + x, 0), parts = all.map((x) => Math.floor((cents * x) / sum));
@@ -86,7 +92,7 @@ function packs(open, can) {
   const all = (S.view.sets || []).flatMap((s) => {
     const items = s.items.map((id) => open.find((x) => x.id === id));
     if (!items.every(Boolean)) return [];
-    const apart = items.map((x) => Math.min(...offers(x).all.filter((o) => !o.unconfirmed).map((o) => o.cents))).map((n) => (Number.isFinite(n) ? n : 0));
+    const apart = items.map(lowest);
     const sum = apart.every(Boolean) ? apart.reduce((n, x) => n + x, 0) : null;
     return s.offers.filter(lasts).map((o) => ({ items, apart, o, less: sum === null ? null : sum - o.cents }));
   });

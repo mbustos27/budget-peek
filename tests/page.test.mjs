@@ -19,7 +19,7 @@ function page(now = "2026-12-24T18:00:00", store = {}) {
   const at = {}, root = new Node_(), byId = (id) => (at[id] ??= new Node_());
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [now])); } }
   const c = vm.createContext({ Intl, Date: Clock, document: { getElementById: byId, createElement: () => new Node_(), createElementNS: () => new Node_(), documentElement: root, querySelector: byId, addEventListener() {} }, cancelAnimationFrame() {}, setTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
-  for (const f of ["base", "top", "spend", "list", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
+  for (const f of ["base", "top", "spend", "list", "trip", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
   return { run: (code, v) => { c.v = v; return vm.runInContext(code, c); }, see: byId, root };
 }
 
@@ -283,6 +283,29 @@ test("a set shows what it saves while all its items are to buy, and counts once 
   assert.doesNotMatch(sets()[0], /apart/, "one price is missing, so there is nothing to compare with");
   for (const list of [[two[0]], [two[0], item("a", "Good Hair shampoo", true)]]) { show([1200], list, apart); assert.equal(see("list-sets").hidden, true); }
   for (const [c, a] of [[1001, [3, 3]], [100, [0, 5]], [1297, [697, 697]]]) assert.equal(run("split(v[0], v[1]).reduce((n, x) => n + x, 0)", [c, a]), c);
+});
+
+test("the cheapest trip counts the gas for the whole loop, and one more stop only when it saves more than that", () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const o = (store, cents, x = {}) => ({ store, title: "", cents, size: null, unit: "", url: "", note: "", on: "2026-12-19", ...x });
+  const list = ["a", "b"].map((id) => ({ id, name: { a: "Soap", b: "Rice" }[id], cents: null, done: false, at: 1 }));
+  // A line of road: the start at 0, Near at 1 mile, Far at 3 miles.
+  const at = [0, 1, 3], miles = at.map((x) => at.map((y) => Math.abs(x - y)));
+  const trip = (gas) => ({ car: "", mpg: 30, gas, gas_on: "2026-12-20", gas_from: "", places: [{ store: "Near", at: "" }, { store: "Far", at: "" }], miles, minutes: miles.map((r) => r.map((m) => m * 3)) });
+  const show = (gas, prices, sets = []) => { run("S.view = v; shopping(v.budget)", { budget: { spending: null }, list, prices, sets, trip: trip(gas) }); return see("trip").hidden ? "" : see("trip").textContent; };
+  const p = { a: [o("Near", 500), o("Far", 440)], b: [o("Near", 300), o("Far", 290)] };
+  // Near alone: $8 and 2 miles, 20 cents of gas at $3. Far alone: $7.30 and 6 miles, 60 cents.
+  assert.match(show(3, p), /^Cheapest trip: Far\$7\.90 with \$0\.60 of gas.*6\.0 miles there and back, 18 min.*Next: Near, \$8\.20 with gas, 12 min less driving\./);
+  assert.match(show(9, p), /^Cheapest trip: Near\$8\.60 with \$0\.60 of gas.*Next: Far, \$9\.10/, "the same prices with dearer gas");
+  const both = { a: [o("Near", 500), o("Far", 440)], b: [o("Near", 300), o("Far", 900)] };
+  assert.match(show(9, both), /^Cheapest trip: Near\$8\.60.*Going to Near and Far saves \$0\.60 on prices and takes \$1\.20 more gas\./);
+  assert.match(show(1, both), /^Cheapest trip: Near and Far\$7\.60 with \$0\.20 of gas/);
+  assert.match(show(3, { a: [o("Near", 500), o("Far", 1, { ships: true }), o("far", 100, { unconfirmed: true })], b: [o("Near", 300)] }), /^Cheapest trip: Near\$8\.20.*not confirmed at the store: Near and Far, \$4\.60 with gas, \$3\.60 less/);
+  assert.match(show(3, p, [{ items: ["a", "b"], offers: [o("Near", 600)] }]), /^Cheapest trip: Near\$6\.20 with/, "a set is one price for both");
+  assert.match(show(3, { a: p.a }), /Not counted, with no price at a store nearby: Rice\./);
+  assert.equal(show(3, { a: [o("Elsewhere", 100)] }), "", "no store nearby has a price");
+  run("S.view.trip = null; shopping(S.view.budget)");
+  assert.equal(see("trip").hidden, true, "nothing is set");
 });
 
 test("a change sent or taken back while the waiting list loads counts once", async () => {

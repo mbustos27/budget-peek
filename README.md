@@ -79,6 +79,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
 | `peek list add "Dish soap" --price 4.49` | put something on the shopping list; `check`, `price`, `remove` and `clear` change it, `peek list` prints it |
 | `peek list prices FILE` | load what the items cost at different stores; the page puts the lowest per ounce first and shows what a set saves ([the file](docs/PRICES.md)) |
+| `peek list trip FILE` | the car, gas price and stores nearby; the page then shows the cheapest whole trip with its gas ([the file](docs/PRICES.md#the-cheapest-trip)) |
 | `peek backup FOLDER` | copy the budget into a new dated folder, on another drive for example |
 | `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 

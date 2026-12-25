@@ -5,7 +5,7 @@
 //! - the one thing it writes is which category a purchase is in, and only with this window's own Origin;
 //!   numbers change through the command line. The page places everything with textContent.
 
-use crate::{list, model, prices, sort, spend, store};
+use crate::{list, model, prices, sort, spend, store, trip};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
@@ -14,11 +14,12 @@ pub const PORT: u16 = 8793;
 const MARKER: &str = "X-Budget-Peek";
 const INDEX: &str = include_str!("../assets/index.html");
 const CSS: &str = include_str!("../assets/app.css");
-pub const SCRIPTS: [(&str, &str); 5] = [
+pub const SCRIPTS: [(&str, &str); 6] = [
     ("/base.js", include_str!("../assets/base.js")),
     ("/top.js", include_str!("../assets/top.js")),
     ("/spend.js", include_str!("../assets/spend.js")),
     ("/list.js", include_str!("../assets/list.js")),
+    ("/trip.js", include_str!("../assets/trip.js")),
     ("/app.js", include_str!("../assets/app.js")),
 ];
 /// Changes with the page's own files, so a page that stayed open through an update can load itself again.
@@ -157,6 +158,7 @@ impl App {
                     let sets = prices::sets(&self.dir, &list).unwrap_or_default();
                     (prices::load(&self.dir, &list).unwrap_or_default(), sets)
                 };
+                let trip = trip::load(&self.dir).ok().flatten().filter(|_| !sample);
                 let budget = if sample {
                     Some(model::View {
                         owed_cents: 4_000,
@@ -170,7 +172,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "prices": prices, "sets": sets, "list": list, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "prices": prices, "sets": sets, "trip": trip.as_ref().map(trip::view), "list": list, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),

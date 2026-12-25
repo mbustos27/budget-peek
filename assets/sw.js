@@ -2,7 +2,7 @@
 // The network always comes first. The budget is not handled here: hosted.js keeps its encrypted copy.
 "use strict";
 
-const FILES = ["/", "/app.css", "/hosted.js", "/base.js", "/top.js", "/spend.js", "/list.js", "/app.js", "/manifest.webmanifest", "/icon-180.png"];
+const FILES = ["/", "/app.css", "/hosted.js", "/base.js", "/top.js", "/spend.js", "/list.js", "/trip.js", "/app.js", "/manifest.webmanifest", "/icon-180.png"];
 const WAIT_MS = 3000;
 // Once one file was too slow, the rest of that page comes from here at once, so all of it is from one day.
 let slowUntil = 0;

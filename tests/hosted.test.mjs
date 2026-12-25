@@ -65,7 +65,7 @@ test("a good sign-in gets the page and the sealed budget, with the strict header
   // Every script the page asks for, and every file kept for opening offline, is served.
   const html = await (await ask("/", { jwt })).text(), sw = await (await ask("/sw.js", { jwt })).text();
   const asked = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), keeps = JSON.parse(/const FILES = (\[.*\]);/.exec(sw)[1]);
-  assert.equal(asked.length, 6);
+  assert.equal(asked.length, 7);
   for (const p of [...asked, ...keeps]) assert.equal((await ask(p, { jwt })).status, 200, p);
   for (const p of asked) assert.ok(keeps.includes(p), p);
   assert.equal((await ask("/toString", { jwt })).status, 404);
@@ -106,7 +106,7 @@ test("the browser code opens what the program sealed, and only with the key", as
 });
 
 test("the uploaded files hold no key and no numbers", () => {
-  const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/list.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
+  const all = sealed + ["worker.js", "files/index.html", "files/base.js", "files/top.js", "files/spend.js", "files/list.js", "files/trip.js", "files/app.js", "files/sw.js", "files/hosted.js"].map((f) => readFileSync(join(dir, "out", f), "utf8")).join("");
   assert.ok(!all.includes(key) && !all.includes("weekly_pay_cents\":"));
 });
 
@@ -251,7 +251,7 @@ test("a sort shows on the phone at once with the same numbers the computer gets 
   const phone = await vm.runInContext("importKey(k).then((raw) => sender(raw, salt))", h);
   const show = () => JSON.parse(run("show", "--json")), first = show(), bare = () => ({ hidden: false, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, style: { setProperty() {} }, addEventListener() {}, append() {}, replaceChildren() {}, setAttribute() {} });
   const c = vm.createContext({ Intl, document: { getElementById: bare, createElement: bare, addEventListener() {}, documentElement: bare() }, matchMedia: () => ({ matches: true }), localStorage: { getItem: () => null, setItem() {} } });
-  for (const f of ["base", "top", "spend", "list", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
+  for (const f of ["base", "top", "spend", "list", "trip", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
   const buys = (b) => b.spending.periods[2].purchases.concat(b.spending.periods[3].purchases), covered = buys(first).find((x) => x.covered), daily = buys(first).filter((x) => !x.covered);
   const names = [...new Set(daily.map((x) => x.name))], often = names.sort((a, z) => daily.filter((x) => x.name === z).length - daily.filter((x) => x.name === a).length)[0];
   const x = daily.find((y) => y.name === often), one = daily.find((y) => y.name !== often), other = daily.find((y) => y.category !== x.category).category;

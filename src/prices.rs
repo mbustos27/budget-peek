@@ -33,6 +33,9 @@ pub struct Offer {
     /// The last day of a sale or coupon. The page leaves the price out after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<NaiveDate>,
+    /// Only sent to the door, so no trip can pick it up.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ships: bool,
     /// Read somewhere else than at the store. It stands after the others and is never called the lowest.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unconfirmed: bool,
@@ -134,6 +137,7 @@ pub fn sample(today: NaiveDate) -> Prices {
         note: String::new(),
         on: today,
         until: None,
+        ships: false,
         unconfirmed: false,
     };
     BTreeMap::from([(

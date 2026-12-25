@@ -14,6 +14,7 @@ mod sort;
 mod spend;
 mod store;
 mod stores;
+mod trip;
 mod ui;
 
 use chrono::NaiveDate;
@@ -50,6 +51,31 @@ fn shopping(dir: &std::path::Path, to: Option<ListCmd>) -> Result<String, String
         Some(ListCmd::Prices { file }) => {
             let n = prices::import(dir, &file, chrono::Local::now().date_naive())?;
             return Ok(format!("Prices loaded for {n} {}.", if n == 1 { "item" } else { "items" }));
+        }
+        Some(ListCmd::Trip { file, gas, from, mpg, off }) => {
+            let today = chrono::Local::now().date_naive();
+            if off {
+                trip::off(dir)?;
+            }
+            let old = match &file {
+                Some(f) => Some(store::read_json::<trip::Trip>(f)?.ok_or_else(|| format!("{} is not there.", f.display()))?),
+                None => trip::load(dir)?,
+            };
+            let Some(mut t) = old else {
+                return Ok("No trip is set. docs/PRICES.md shows the file it needs.".into());
+            };
+            if let Some(gas) = gas {
+                (t.gas, t.gas_on, t.gas_from) = (gas, today, from.unwrap_or_default());
+            }
+            t.mpg = mpg.unwrap_or(t.mpg);
+            trip::save(dir, &t, today)?;
+            return Ok(format!(
+                "{} places, {} miles per gallon, gas ${:.2} from {}.",
+                t.places.len(),
+                t.mpg,
+                t.gas,
+                t.gas_on
+            ));
         }
         Some(ListCmd::Clear) => {
             let got = all.iter().filter(|x| x.done).cloned();
@@ -276,6 +302,21 @@ enum ListCmd {
     /// Load what the items cost at different stores, from a JSON file. docs/PRICES.md shows its shape. No store is asked.
     Prices {
         file: std::path::PathBuf,
+    },
+    /// Set what a drive to the stores costs, so the page can compare whole trips. docs/PRICES.md shows the file.
+    Trip {
+        file: Option<std::path::PathBuf>,
+        /// A new gas price in dollars per gallon, seen today.
+        #[arg(long)]
+        gas: Option<f64>,
+        /// Where that price is from, such as "average of 12 stations nearby".
+        #[arg(long, requires = "gas")]
+        from: Option<String>,
+        #[arg(long)]
+        mpg: Option<f64>,
+        /// Take the trip and its start off this computer.
+        #[arg(long, conflicts_with_all = ["file", "gas", "mpg"])]
+        off: bool,
     },
 }
 
@@ -1102,7 +1143,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let list = list::load(&dir)?;
             let prices = prices::load(&dir, &list)?;
             let sets = prices::sets(&dir, &list)?;
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "sets": sets, "budget": page(&dir, &b, today)? });
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "sets": sets, "trip": trip::load(&dir)?.as_ref().map(trip::view), "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;

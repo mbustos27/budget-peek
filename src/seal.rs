@@ -162,6 +162,7 @@ pub fn files() -> Vec<(&'static str, Vec<u8>)> {
         ("files/top.js", include_bytes!("../assets/top.js").to_vec()),
         ("files/spend.js", include_bytes!("../assets/spend.js").to_vec()),
         ("files/list.js", include_bytes!("../assets/list.js").to_vec()),
+        ("files/trip.js", include_bytes!("../assets/trip.js").to_vec()),
         ("files/app.js", include_bytes!("../assets/app.js").to_vec()),
         ("files/sw.js", include_bytes!("../assets/sw.js").to_vec()),
         ("files/hosted.js", include_bytes!("../assets/hosted.js").to_vec()),
