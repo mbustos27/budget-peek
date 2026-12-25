@@ -29,6 +29,15 @@ test("the pig is happy, worried under a fifth of the week, and sleepy once it is
   assert.deepEqual([mood(500, 500), mood(500, 100), mood(500, 99), mood(500, 0), mood(500, -1), mood(-20, -20)], ["happy", "happy", "worried", "worried", "sleepy", "sleepy"]);
 });
 
+test("a price typed in \"If I buy this\" is also tried on the week that starts next", () => {
+  const { run } = page("2026-12-20T09:00:00");
+  const say = (cents, next, known = false) => run("S.price = v[0]; tryLater({ week: { next_left_cents: v[1], next_known: v[2] }, spending: { periods: [{ to: '2026-12-24' }] } })", [cents, next, known]);
+  assert.equal(say(12000, 64000), "From Friday instead: about $520 left of $640.");
+  assert.equal(say(64000, 64000, true), "From Friday instead: $0 left of $640.");
+  assert.equal(say(70050, 64000), "From Friday instead: about $60.50 more than that week's $640.");
+  assert.deepEqual([say(0, 64000), say(null, 64000), say(500, 0)], ["", "", ""]);
+});
+
 test("the sky follows the clock and the month", () => {
   const { run, root } = page();
   const at = (t) => { run("scene(new Date(v))", t); return root.dataset.time; };

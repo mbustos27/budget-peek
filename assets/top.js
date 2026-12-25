@@ -78,6 +78,14 @@ function hero(b) {
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
   if (w) $("try-out").textContent = tryText(b, w);
+  if (w) $("try-later").textContent = tryLater(b);
+}
+
+/** The same price bought once the next week has started. */
+function tryLater(b) {
+  const start = b.week.next_left_cents, left = start - S.price, about = b.week.next_known ? "" : "about ";
+  if (!S.price || !(start > 0)) return "";
+  return `From ${nextWeek(b)} instead: ${about}${left < 0 ? `${exact(-left)} more than that week's ${floor(start)}` : `${floor(left)} left of ${floor(start)}`}.`;
 }
 
 /** What the typed price does to the week, and to the pot when the week does not cover it. */

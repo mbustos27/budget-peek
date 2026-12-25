@@ -225,7 +225,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .try label { font-weight: 600; }
 .try input { font: inherit; font-size: max(1rem, 16px); min-height: 2.75rem; width: 9rem; min-width: 0; padding: .5rem .85rem; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; }
 .try input::placeholder { color: var(--muted); opacity: 1; }
-#try-out:empty { display: none; }
+#try-out:empty, #try-later:empty { display: none; }
 .card-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.5rem; margin: .5rem 0 0; }
 .recap dt { color: var(--muted); font-size: .875rem; }
