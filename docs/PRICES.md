@@ -21,4 +21,9 @@ This program asks no store for prices. The file comes from you, or from a tool o
 - `item` is a name on the list, or a part of it that no other item has.
 - `size` is everything in the pack, so two bottles of 13.5 fl oz are 27. Leave out `size` and `unit` when they are not known.
 - `on` is the day the price was seen. `title`, `url` and `note` are optional.
+- `until` is the last day of a sale or coupon; the page leaves the price out after it. `"unconfirmed": true` marks a price that
+  was not read at the store itself; it stands last. Give the price you pay, and put rewards for a later trip in `note`.
+- A pack that holds several things on the list has `"items": ["Shampoo", "Conditioner"]` in place of `item`. While all of
+  them are still to buy, the page shows it under the list, with what it saves or costs against the lowest prices apart.
+  **Use** splits its price over its items, so the total counts it once.
 - The file's prices replace the ones its items had. An empty `offers` takes them off. A mistake refuses the whole file.

@@ -21,6 +21,9 @@ function shopping(b) {
   // A price that is being typed stays put.
   const at = document.activeElement;
   if (!(at && at.dataset && at.dataset.was !== undefined && at.value !== at.dataset.was)) rows.replaceChildren(...[...open, ...done].map((x) => row(x, can)));
+  const sets = packs(open, can);
+  $("list-sets").hidden = !sets.length;
+  capped($("list-sets"), sets, 1, "");
   const priced = open.filter((x) => x.cents), sum = priced.reduce((n, x) => n + x.cents, 0), w = thisWeek(b);
   const left = w ? w.left - sum : 0;
   $("list-sum").textContent = !sum ? (open.length && can ? "Prices are optional. With one, the total shows here." : "")
@@ -33,10 +36,14 @@ const per = (o) => (o.size ? o.cents / o.size : null);
 const tiniest = fmt(3);
 const each = (o) => `${(per(o) < 10 ? tiniest : F2).format(per(o) / 100)} per ${o.unit}`;
 
-/** An item's prices, the best one first. Sizes compare only in the same unit; without them the lowest price is the best. */
+/** A price that still counts today. A sale is over after its last day. */
+const lasts = (o) => !o.until || o.until >= today();
+const about = (o) => [o.title, o.note, o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
+
+/** An item's prices, the best one first and the unconfirmed ones last. Sizes compare only in the same unit; without them the lowest price is the best. */
 function offers(x) {
-  const all = ((S.view.prices || {})[x.id] || []), unit = (all.find((o) => o.size) || {}).unit, alike = !!unit && all.every((o) => o.size && o.unit === unit);
-  return { alike, all: [...all].sort((a, b) => (alike ? per(a) - per(b) : 0) || a.cents - b.cents) };
+  const all = ((S.view.prices || {})[x.id] || []).filter(lasts), unit = (all.find((o) => o.size) || {}).unit, alike = !!unit && all.every((o) => o.size && o.unit === unit);
+  return { alike, all: [...all].sort((a, b) => !!a.unconfirmed - !!b.unconfirmed || (alike ? per(a) - per(b) : 0) || a.cents - b.cents) };
 }
 
 /** The stores under an item, open until it is closed again. */
@@ -44,18 +51,56 @@ function compare(x, can) {
   const { alike, all } = offers(x);
   if (!all.length || x.done) return null;
   const best = all[0], d = el("details", { class: "stores" });
-  d.append(el("summary", {}, el("span", { text: all.length > 1 ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
+  d.append(el("summary", {}, el("span", { text: all.length > 1 && !best.unconfirmed ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
   d.append(el("ul", {}, ...all.map((o, i) => {
     const shop = /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: o.store }) : el("b", { text: o.store });
     const use = el("button", { type: "button", class: "quiet", "aria-label": `Use the price from ${o.store}`, text: "Use" });
     use.addEventListener("click", () => change([{ ...x, cents: o.cents }], `${x.name} counts as ${exact(o.cents)}.`));
-    return el("li", {}, el("div", {}, shop, i || all.length < 2 ? null : el("span", { class: "new", text: "Lowest" }),
-      el("span", { class: "tag", text: [o.title, o.note, `seen ${day(o.on)}`].filter(Boolean).join(", ") })),
+    return el("li", {}, el("div", {}, shop, i || all.length < 2 || o.unconfirmed ? null : el("span", { class: "new", text: "Lowest" }),
+      el("span", { class: "tag", text: about(o) })),
     el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), can && !S.hide && o.cents !== x.cents ? use : el("span"));
   })));
   d.open = S.compare.has(x.id);
   d.addEventListener("toggle", () => S.compare[d.open ? "add" : "delete"](x.id));
   return d;
+}
+
+/** Names in one phrase. The words they all begin with are said once, so a brand is not repeated. */
+function together(names) {
+  const w = names.map((n) => n.split(" "));
+  let i = 0;
+  while (w.every((x) => i < x.length - 1 && x[i].toLowerCase() === w[0][i].toLowerCase())) i++;
+  const rest = w.map((x, n) => (n ? x.slice(i) : x).join(" "));
+  return `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}`;
+}
+
+/** A pack's price divided over its items by what they cost apart, so the total counts the pack once. */
+function split(cents, apart) {
+  const all = apart.every(Boolean) ? apart : apart.map(() => 1), sum = all.reduce((n, x) => n + x, 0), parts = all.map((x) => Math.floor((cents * x) / sum));
+  parts[0] += cents - parts.reduce((n, x) => n + x, 0);
+  return parts;
+}
+
+/** Packs that hold several of the things still to buy, against the lowest price of each one apart. The best one is first. */
+function packs(open, can) {
+  const all = (S.view.sets || []).flatMap((s) => {
+    const items = s.items.map((id) => open.find((x) => x.id === id));
+    if (!items.every(Boolean)) return [];
+    const apart = items.map((x) => Math.min(...offers(x).all.filter((o) => !o.unconfirmed).map((o) => o.cents))).map((n) => (Number.isFinite(n) ? n : 0));
+    const sum = apart.every(Boolean) ? apart.reduce((n, x) => n + x, 0) : null;
+    return s.offers.filter(lasts).map((o) => ({ items, apart, o, less: sum === null ? null : sum - o.cents }));
+  });
+  return all.sort((a, b) => !!a.o.unconfirmed - !!b.o.unconfirmed || (b.less ?? -Infinity) - (a.less ?? -Infinity) || a.o.cents - b.o.cents).map(({ items, apart, o, less }) => {
+    const parts = split(o.cents, apart), names = together(items.map((x) => x.name)), used = items.every((x, i) => x.cents === parts[i]);
+    const use = el("button", { type: "button", class: "quiet", "aria-label": `Use the set from ${o.store}`, text: "Use" });
+    use.addEventListener("click", () => change(items.map((x, i) => ({ ...x, cents: parts[i] })), `The ${exact(o.cents)} set is split over its ${items.length} items.`));
+    const than = less === null ? "" : less === 0 ? "the same as the lowest prices apart" : `${exact(Math.abs(less))} ${less > 0 ? "less" : "more"} than the lowest prices apart`;
+    const shop = `Set at ${o.store}`;
+    return el("li", { class: "pack" }, el("div", {}, /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: shop }) : el("b", { text: shop }),
+      el("span", { text: names }), than ? el("span", { class: less > 0 && !o.unconfirmed ? "good" : "tag", text: than[0].toUpperCase() + than.slice(1) }) : null,
+      el("span", { class: "tag", text: about(o) })),
+    el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), used ? el("span", { class: "tag", text: "In total" }) : can && !S.hide ? use : el("span"));
+  });
 }
 
 function row(x, can) {

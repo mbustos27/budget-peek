@@ -501,8 +501,13 @@ details[open] > summary::after { transform: rotate(90deg); }
 .rows.list .stores li { display: grid; grid-template-columns: minmax(0, 1fr) auto 3.75rem; gap: .5rem; align-items: center; padding: .5rem 0; }
 .stores a { color: inherit; font-weight: 600; display: inline-block; padding: .35rem .5rem .35rem 0; } .stores .new { margin-right: .4rem; }
 .stores .num { padding: 0; } .list .stores button.quiet { font-size: 1rem; font-weight: 600; background: var(--surface-2); color: var(--text); }
+#list-sets { border-top: 1px solid var(--edge); } #list-sets[hidden] { display: none; }
+.rows.list li.pack:not(.more):not(.muted) { grid-template-columns: minmax(0, 1fr) auto 3.75rem; gap: .5rem; padding: .75rem 0; align-items: center; }
+.pack > div:first-child > * { display: block; } .pack a { color: var(--accent); font-weight: 600; padding: .35rem 0; } .pack .num { padding: 0; }
+.pack .good { color: var(--ok); font-weight: 600; font-size: .9375rem; } #list-sets .more button.quiet { font-size: 1rem; font-weight: 600; } .list .pack button.quiet { padding: 0 .75rem; font-size: 1rem; font-weight: 600; background: var(--surface-2); color: var(--text); }
 @container (max-width: 17rem) {
   .stores { padding-left: 0; } .rows.list .stores li { grid-template-columns: minmax(0, 1fr) auto; }
+  .rows.list li.pack:not(.more):not(.muted) { grid-template-columns: minmax(0, 1fr) auto; } .pack > div:first-child { grid-column: 1 / -1; } .pack .num { text-align: left; }
   .list-add { grid-template-columns: minmax(0, 1fr) auto; } #list-name { grid-column: 1 / -1; }
   .rows.list li:not(.more):not(.muted) { grid-template-columns: minmax(0, 1fr) 2.75rem; } .list label { grid-column: 1 / -1; }
 }

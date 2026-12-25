@@ -13,7 +13,7 @@ class Node_ {
   append(...k) { this.kids.push(...k); }
   replaceChildren(...k) { this.kids = k; }
   get children() { return this.kids.filter((k) => typeof k !== "string"); }
-  setAttribute(k, v) { if (k === "hidden") this.hidden = true; } addEventListener() {} querySelector(q) { return q === "button.quiet" ? null : new Node_(); } querySelectorAll() { return []; }
+  setAttribute(k, v) { if (k === "hidden") this.hidden = true; } addEventListener(k, f) { this["on" + k] = f; } querySelector(q) { return q === "button.quiet" ? null : new Node_(); } querySelectorAll() { return []; }
 }
 function page(now = "2026-12-24T18:00:00", store = {}) {
   const at = {}, root = new Node_(), byId = (id) => (at[id] ??= new Node_());
@@ -260,6 +260,29 @@ test("an item's stores are lowest per ounce first, or lowest price when a size i
   assert.match(show(offer("Big", 699, 38), offer("Small", 449, 1, "lb")), /Lowest: Small, \$4\.49Small/, "different units");
   assert.match(show(offer("Bulk", 199, 100)), /^Soap×Bulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUse$/);
   assert.equal(show(), "Soap×");
+});
+
+test("a set shows what it saves while all its items are to buy, and counts once in the total", async () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const o = (store, cents) => ({ store, title: "", cents, size: null, unit: "", url: "", note: "", on: "2026-12-19" });
+  const item = (id, name, done = false) => ({ id, name, cents: null, done, at: 1 });
+  const show = (cents, list, prices) => run("S.lists = []; S.view = v; shopping(v.budget)", { budget: { spending: null }, list, prices, sets: [{ items: ["a", "b"], offers: cents.map((c) => o(`Shop ${c}`, c)) }] });
+  const two = [item("b", "Good Hair conditioner"), item("a", "Good Hair shampoo")], apart = { a: [o("X", 700), o("Y", 650)], b: [o("X", 601)] };
+  const sets = () => see("list-sets").children.filter((x) => !/^Show/.test(x.textContent)).map((x) => x.textContent);
+  show([1200, 1301, 1251], two, apart);
+  assert.deepEqual(sets().map((x) => x.replace("seen Dec 19", "|")), ["Set at Shop 1200Good Hair shampoo and conditioner$0.51 less than the lowest prices apart|$12Use",
+    "Set at Shop 1251Good Hair shampoo and conditionerThe same as the lowest prices apart|$12.51Use", "Set at Shop 1301Good Hair shampoo and conditioner$0.50 more than the lowest prices apart|$13.01Use"]);
+  run("globalThis.budgetPeekSend = { send: async () => ({}) }; globalThis.crypto = { randomUUID: () => 'x' }; keepFocus = () => () => {}");
+  await see("list-sets").children[0].children[2].onclick();
+  assert.equal(see("list-sum").textContent, "$12 in all.");
+  assert.match(sets()[0], /In total$/);
+  run("S.lists = []; S.view.sets[0].offers = v; shopping(S.view.budget)", [{ ...o("Rumor", 900), unconfirmed: true }, { ...o("Over", 800), until: "2026-12-19" }, { ...o("Sale", 1100), until: "2026-12-20" }]);
+  assert.deepEqual(sets().map((x) => x.slice(0, 13)), ["Set at SaleGo", "Set at RumorG"], "a sale counts on its last day, and an unconfirmed price stands last");
+  assert.match(sets()[1], /not confirmed at the store/);
+  show([1200], two, { a: apart.a });
+  assert.doesNotMatch(sets()[0], /apart/, "one price is missing, so there is nothing to compare with");
+  for (const list of [[two[0]], [two[0], item("a", "Good Hair shampoo", true)]]) { show([1200], list, apart); assert.equal(see("list-sets").hidden, true); }
+  for (const [c, a] of [[1001, [3, 3]], [100, [0, 5]], [1297, [697, 697]]]) assert.equal(run("split(v[0], v[1]).reduce((n, x) => n + x, 0)", [c, a]), c);
 });
 
 test("a change sent or taken back while the waiting list loads counts once", async () => {

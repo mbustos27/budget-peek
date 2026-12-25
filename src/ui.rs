@@ -151,10 +151,11 @@ impl App {
                     .filter(|_| s.through.is_some() && sort::enabled(&self.dir))
                     .map(|b| sort::categories(&s, &b.covered()));
                 let list = if sample { list::sample() } else { list };
-                let prices = if sample {
-                    prices::sample(today)
+                let (prices, sets) = if sample {
+                    (prices::sample(today), vec![])
                 } else {
-                    prices::load(&self.dir, &list).unwrap_or_default()
+                    let sets = prices::sets(&self.dir, &list).unwrap_or_default();
+                    (prices::load(&self.dir, &list).unwrap_or_default(), sets)
                 };
                 let budget = if sample {
                     Some(model::View {
@@ -169,7 +170,7 @@ impl App {
                 };
                 api(
                     200,
-                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "prices": prices, "list": list, "budget": budget }),
+                    json!({ "version": env!("CARGO_PKG_VERSION"), "build": build(), "sample": sample, "sorts": sorts, "prices": prices, "sets": sets, "list": list, "budget": budget }),
                 )
             }
             Err(e) => api(500, json!({ "error": e })),

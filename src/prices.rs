@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const FILE: &str = "prices.json";
+const SETS: &str = "sets.json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,14 +30,32 @@ pub struct Offer {
     pub note: String,
     /// The day the price was seen.
     pub on: NaiveDate,
+    /// The last day of a sale or coupon. The page leaves the price out after it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<NaiveDate>,
+    /// Read somewhere else than at the store. It stands after the others and is never called the lowest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unconfirmed: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Found {
     /// An item on the list: its name, or a part only it has.
+    #[serde(default)]
     item: String,
+    /// In place of `item`: the things that one pack holds together.
+    #[serde(default)]
+    items: Vec<String>,
     offers: Vec<Offer>,
+}
+
+/// One pack that holds several things on the list, such as a shampoo with its conditioner.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Set {
+    /// The ids of its items, sorted.
+    pub items: Vec<String>,
+    pub offers: Vec<Offer>,
 }
 
 type Prices = BTreeMap<String, Vec<Offer>>;
@@ -45,6 +64,13 @@ type Prices = BTreeMap<String, Vec<Offer>>;
 pub fn load(dir: &Path, list: &[list::Item]) -> Result<Prices, String> {
     let mut all: Prices = store::read_json(&dir.join(FILE))?.unwrap_or_default();
     all.retain(|id, o| !o.is_empty() && list.iter().any(|x| x.id == *id));
+    Ok(all)
+}
+
+/// The sets whose every item is on the list now.
+pub fn sets(dir: &Path, list: &[list::Item]) -> Result<Vec<Set>, String> {
+    let mut all: Vec<Set> = store::read_json(&dir.join(SETS))?.unwrap_or_default();
+    all.retain(|s| !s.offers.is_empty() && s.items.iter().all(|id| list.iter().any(|x| x.id == *id)));
     Ok(all)
 }
 
@@ -73,11 +99,26 @@ pub fn import(dir: &Path, file: &Path, today: NaiveDate) -> Result<usize, String
     let found: Vec<Found> = store::read_json(file)?.ok_or_else(|| format!("{} is not there.", file.display()))?;
     let list = list::load(dir)?;
     let mut all = load(dir, &list)?;
+    let mut sets = sets(dir, &list)?;
     for f in &found {
         f.offers.iter().try_for_each(|o| check(o, today))?;
-        all.insert(list::find(&list, &f.item)?.id, f.offers.clone());
+        if f.items.is_empty() {
+            all.insert(list::find(&list, &f.item)?.id, f.offers.clone());
+            continue;
+        }
+        let ids = f.items.iter().map(|x| Ok(list::find(&list, x)?.id));
+        let mut items = ids.collect::<Result<Vec<_>, String>>()?;
+        items.sort();
+        items.dedup();
+        if !f.item.is_empty() || items.len() < 2 {
+            return Err("A set names two or more different items in \"items\", and has no \"item\".".into());
+        }
+        sets.retain(|s| s.items != items);
+        let offers = f.offers.clone();
+        sets.push(Set { items, offers });
     }
     store::write_json(&dir.join(FILE), &all)?;
+    store::write_json(&dir.join(SETS), &sets)?;
     Ok(found.len())
 }
 
@@ -92,6 +133,8 @@ pub fn sample(today: NaiveDate) -> Prices {
         url: String::new(),
         note: String::new(),
         on: today,
+        until: None,
+        unconfirmed: false,
     };
     BTreeMap::from([(
         "sample-1".into(),
@@ -130,9 +173,28 @@ mod tests {
             assert!(go(&good.replace(from, to)).is_err(), "{to}");
         }
         assert_eq!(shown().len(), 1);
+        let sets = || super::sets(&dir, &list::load(&dir).unwrap()).unwrap();
+        let set = good.replace(r#""item":"soap""#, r#""items":["rice","soap"]"#);
+        go(&set).unwrap();
+        go(&set.replace(r#"["rice","soap"]"#, r#"["soap","rice"]"#).replace("699", "650")).unwrap();
+        assert_eq!(
+            (sets().len(), sets()[0].offers[0].cents),
+            (1, 650),
+            "the same items in either order are one set"
+        );
+        assert_eq!(
+            shown().values().next().unwrap()[0].cents,
+            699,
+            "a set leaves the prices apart alone"
+        );
+        for to in [r#"["soap"]"#, r#"["soap","dish"]"#, r#"["soap","tea"]"#] {
+            assert!(go(&set.replace(r#"["rice","soap"]"#, to)).is_err(), "{to}");
+        }
+        assert_eq!(sets().len(), 1);
         let soap = list::find(&list::load(&dir).unwrap(), "soap").unwrap();
         list::put(&dir, vec![list::Item { gone: true, ..soap }], list::now()).unwrap();
         assert!(shown().is_empty(), "the item is off the list");
+        assert!(sets().is_empty(), "a set needs all of its items");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

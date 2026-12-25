@@ -1101,7 +1101,8 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let sorts = (moves::enabled(&dir) && s.through.is_some()).then(|| sort::categories(&s, &b.covered()));
             let list = list::load(&dir)?;
             let prices = prices::load(&dir, &list)?;
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "budget": page(&dir, &b, today)? });
+            let sets = prices::sets(&dir, &list)?;
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "sets": sets, "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;
