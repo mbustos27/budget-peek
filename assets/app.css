@@ -133,7 +133,8 @@ button.quiet { background: var(--surface-2); color: var(--text); border-color: t
 button:active { transform: scale(.97); }
 button, summary, .days { -webkit-tap-highlight-color: transparent; }
 summary { border-radius: .75rem; }
-@media (hover: hover) { summary:hover, .wk:hover { background: var(--surface-2); } }
+/* The fill reaches past the text on both sides, and nothing moves. */
+@media (hover: hover) { summary:hover, .wk:hover { background: var(--surface-2); } summary:hover { box-shadow: -.6rem 0 0 var(--surface-2), .6rem 0 0 var(--surface-2); } }
 summary:active, .wk:active { background: var(--surface-2); }
 button:disabled { opacity: .7; cursor: default; }
 .top-row { padding-bottom: .5rem; }
