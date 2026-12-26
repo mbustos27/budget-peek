@@ -70,6 +70,16 @@ test("what is owed shows as one total, and not at all when it is nothing", () =>
   assert.doesNotMatch(see("balances").textContent, /Owed/);
 });
 
+test("purchases with no category are listed with the categories used most", () => {
+  const { run, see } = page(), buy = (date, name, cents, category, x = {}) => ({ date, name, cents, category, ...x }), no = "Not sorted yet";
+  const show = (now, old, sorts = ["Fuel", "Coffee", "Rent", "Pets", no]) => { run("S.view = { sorts: v.sorts }; toSort(v.s)", { sorts, s: { periods: [null, null, { purchases: now }, { purchases: old }] } }); return see("tosort-box").hidden ? "" : see("tosort-h").textContent + " " + see("tosort").textContent; };
+  const old = [buy("2026-11-05", "Vet", 900, no), buy("2026-11-06", "Pump", 500, "Fuel"), buy("2026-11-07", "Pump", 500, "Fuel"), buy("2026-11-01", "Home", 90000, "Rent", { covered: true })];
+  const text = show([buy("2026-12-20", "Quill", 1250, no), buy("2026-12-21", "Cafe", 400, "Coffee"), buy("2026-12-22", "Half", 100, no, { of: 300 })], old);
+  assert.match(text, /^2 with no category \$21\.50 Quill.*\$12\.50FuelCoffeeAnother categoryRentPets.*Vet/, "newest first, most used first, bills and parts left out");
+  assert.equal(show([buy("2026-12-20", "Cafe", 1250, "Coffee")], []), "");
+  assert.equal(show([buy("2026-12-20", "Quill", 1250, no)], [], null), "", "sorting is off");
+});
+
 test("each subscription shows once with its last charge, and says what changed", () => {
   const { run, see } = page(), buy = (date, name, cents, category = "Subscriptions") => ({ date, name, cents, category });
   const show = (now, old) => { run("subscriptions(v)", { spending: { periods: [null, null, { purchases: now }, { from: "2026-11-01", to: "2026-11-30", purchases: old }] } }); return [see("subs-h").textContent, see("subs").textContent]; };

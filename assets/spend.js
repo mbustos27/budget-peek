@@ -52,6 +52,7 @@ function spending(b) {
     if (to) { S.period = key(to); S.at = null; S.open.clear(); mark(); period(to, s); }
   };
   mark();
+  toSort(s);
   period(all.find((p) => key(p) === S.period), s);
 }
 
@@ -115,6 +116,7 @@ function sorter(x, kids) {
     const same = () => { one.disabled = all.disabled = !pick.value || pick.value === now; };
     const go = (always) => async () => {
       one.disabled = all.disabled = true;
+      sayUnder("day-list");
       try { await move("/api/sort", { date: x.date, name: x.name, cents: x.cents, category: pick.value, always }, `${calm(x.name)} is in ${pick.value}.`); } catch (e) { said.textContent = e.message; same(); }
     };
     pick.addEventListener("change", () => { said.textContent = ""; same(); });
@@ -143,6 +145,32 @@ function sorter(x, kids) {
   });
   d.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   return d;
+}
+
+/** What a change did is said under the list it came from. */
+const sayUnder = (id) => $(id).after($("sorted"));
+
+/** Purchases with no category yet, from this month and last, each with the categories used most as buttons. */
+function toSort(s) {
+  const all = s.periods.slice(2, 4).flatMap((p) => p.purchases), can = sorts();
+  const open = can ? all.filter((x) => x.category === "Not sorted yet" && !x.of).sort((a, b) => b.date.localeCompare(a.date) || dearer(a, b)) : [];
+  $("tosort-box").hidden = !open.length;
+  if (!open.length) return $("tosort").replaceChildren();
+  const used = new Map();
+  for (const x of all) if (!x.covered && can.includes(x.category) && x.category !== "Not sorted yet") used.set(x.category, (used.get(x.category) || 0) + 1);
+  const top = [...used].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4).map(([c]) => c), rest = can.filter((c) => !top.includes(c) && c !== "Not sorted yet");
+  fold($("tosort-h"), `${open.length} with no category`, exact(open.reduce((n, x) => n + x.cents, 0)));
+  capped($("tosort"), open.map((x) => {
+    const said = el("p", { class: "small", role: "alert" }), pick = el("select", { "aria-label": `Another category for ${calm(x.name)}` }, el("option", { value: "", text: "Another category" }), ...rest.map((c) => el("option", { value: c, text: c })));
+    const go = async (category) => {
+      for (const e of [...buttons, pick]) e.disabled = true;
+      sayUnder("tosort-box");
+      try { await move("/api/sort", { date: x.date, name: x.name, cents: x.cents, category, always: false }, `${calm(x.name)} is in ${category}.`); } catch (e) { said.textContent = e.message; for (const y of [...buttons, pick]) y.disabled = false; pick.value = ""; }
+    };
+    const buttons = top.map((c) => { const b = el("button", { type: "button", class: "quiet", text: c }); b.addEventListener("click", () => go(c)); return b; });
+    pick.addEventListener("change", () => { if (pick.value) go(pick.value); });
+    return el("li", { class: "tosort" }, el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: longDay(new Date(x.date + "T12:00:00")) })), el("span", { class: "num", text: exact(x.cents) }), el("div", { class: "sorter" }, ...buttons, pick, said));
+  }), 3, "");
 }
 
 /** Both parts of a split purchase open to this. */

@@ -430,6 +430,8 @@ details[open] > summary::after { transform: rotate(90deg); }
 .sorter label { flex: 1 0 100%; display: grid; gap: .25rem; font-weight: 600; }
 .sorter input { font: inherit; font-weight: 400; font-size: max(1rem, 16px); min-height: 2.75rem; width: 9rem; max-width: 100%; padding: .5rem .85rem; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; }
 .sorter label, .sorter select { min-width: 0; } .sorter select { width: 100%; font-size: max(1rem, 16px); }
+.rows li.tosort:not(.more):not(.muted) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; padding: .65rem 0 .25rem; } .tosort .tag { display: block; } .tosort .sorter { grid-column: 1 / -1; padding-left: 0; } .tosort .sorter select { flex: 1 1 11rem; width: auto; }
+#tosort-box { margin-top: 1rem; } #tosort-box summary > span:first-child { color: var(--accent); font-weight: 600; }
 .sorter p { margin: 0; flex: 1 0 100%; }
 #sorted:empty { display: none; }
 #cats-than:empty { display: none; }

@@ -299,6 +299,7 @@ async function move(path, body, said) {
 
 /** Splits a purchase, or puts it back together with a part of 0. `back` is the split that undoes it. */
 async function cut(body, said, back) {
+  sayUnder("day-list");
   if (globalThis.budgetPeekSend) {
     S.splits.push(await globalThis.budgetPeekSend.send({ split: body }));
     repaint();
