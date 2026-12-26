@@ -94,6 +94,9 @@ function icon(name) {
 
 const longDay = (d) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
+/** The most expensive first. Both parts of a split purchase stand together. */
+const dearer = (a, b) => (b.of ?? b.cents) - (a.of ?? a.cents) || (a.of && b.of && a.name === b.name ? !!a.cut - !!b.cut : 0);
+
 /** A purchase that opens to its category. One is open at a time, and Escape or a second tap closes it. */
 function sorter(x, kids) {
   const d = el("details", {}, el("summary", {}, ...kids));
@@ -102,6 +105,7 @@ function sorter(x, kids) {
     if (S.sorting && S.sorting !== d) S.sorting.open = false;
     S.sorting = d;
     if (d.children.length > 1) return;
+    if (x.of) return void d.append(whole(x));
     const pick = el("select", {}, ...sorts().map((c) => el("option", { value: c, text: c })));
     const left = waits(x), now = (left || { move: x }).move.category;
     if (!sorts().includes(now)) pick.prepend(el("option", { value: "", text: now }));
@@ -125,10 +129,58 @@ function sorter(x, kids) {
       undo[0].disabled = true;
       try { await takeBack(left); } catch (e) { said.textContent = e.message; undo[0].disabled = false; }
     });
-    d.append(el("div", { class: "sorter" }, el("label", {}, "Category", pick), one, all, ...undo, said));
+    const box = el("div", { class: "sorter" }, el("label", {}, "Category", pick), one, all, ...undo, said);
+    if (x.cents > 1) {
+      const two = el("button", { type: "button", class: "quiet", text: "Split in two" });
+      two.addEventListener("click", () => {
+        const form = halves(x, now, () => { form.replaceWith(box); two.focus(); });
+        box.replaceWith(form);
+        form.querySelector("input").focus();
+      });
+      said.before(two);
+    }
+    d.append(box);
   });
   d.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   return d;
+}
+
+/** Both parts of a split purchase open to this. */
+function whole(x) {
+  const b = el("button", { type: "button", class: "quiet", text: "Put it back together" }), said = el("p", { class: "small", role: "alert" });
+  const part = S.view && sorted(S.view.budget).spending.periods.flatMap((p) => p.purchases).find((y) => y.cut && y.name === x.name && y.date === x.date && y.of === x.of);
+  const as = { date: x.date, name: x.name, cents: x.of };
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try { await cut({ ...as, part: 0, category: "" }, `${calm(x.name)} is in one piece again.`, part && { ...as, part: part.cents, category: part.category }); } catch (e) { said.textContent = e.message; b.disabled = false; }
+  });
+  return el("div", { class: "sorter" }, el("p", { text: `One of two parts of ${exact(x.of)}.` }), b, said);
+}
+
+/** Asks how much of a purchase goes in another category. The rest stays in `now`. */
+function halves(x, now, close) {
+  const much = el("input", { inputmode: "decimal", autocomplete: "off", placeholder: "$" });
+  const pick = el("select", {}, el("option", { value: "", text: "Pick one" }), ...sorts().filter((c) => c !== now).map((c) => el("option", { value: c, text: c })));
+  const go = el("button", { type: "button", class: "quiet", text: "Split it" }), no = el("button", { type: "button", class: "quiet", text: "Cancel" });
+  const said = el("p", { class: "small", role: "status" });
+  const read = () => {
+    const part = price(much.value), good = part > 0 && part < x.cents;
+    much.setAttribute("aria-invalid", String(!!much.value.trim() && !good));
+    said.textContent = good ? `${exact(x.cents - part)} stays in ${now}.` : much.value.trim() ? `Type an amount under ${exact(x.cents)}.` : "";
+    go.disabled = !good || !pick.value;
+    return part;
+  };
+  much.addEventListener("input", read);
+  pick.addEventListener("change", read);
+  much.addEventListener("keydown", (e) => { if (e.key === "Enter" && !go.disabled) go.click(); });
+  no.addEventListener("click", close);
+  go.addEventListener("click", async () => {
+    const as = { date: x.date, name: x.name, cents: x.cents }, part = read();
+    go.disabled = true;
+    try { await cut({ ...as, part, category: pick.value }, `${exact(part)} of ${calm(x.name)} is in ${pick.value}.`, { ...as, part: 0, category: "" }); } catch (e) { said.textContent = e.message; go.disabled = false; }
+  });
+  read();
+  return el("div", { class: "sorter" }, el("label", {}, `Amount to move, of ${exact(x.cents)}`, much), el("label", {}, "Move it to", pick), go, no, said);
 }
 
 /** One bar per day. A tap, a drag or the arrow keys pick a day, and its purchases show under the bars. */
@@ -147,7 +199,7 @@ function dayChart(p, s) {
   if (last < 0) return;
   const fresh = (x) => !!S.since && !!x.seen && x.seen > S.since;
   const rows = (a, none, when) => capped($("day-list"), a.map((x) => {
-    const tag = [when ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : ""].filter(Boolean).join(", ");
+    const tag = [when ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : "", x.of ? `part of ${exact(x.of)}` : ""].filter(Boolean).join(", ");
     const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) })];
     return sorts() ? el("li", { class: "sortable" }, sorter(x, kids)) : el("li", { class: "buy" }, ...kids);
   }), when ? 3 : 4, none);
@@ -158,11 +210,13 @@ function dayChart(p, s) {
     if (!q) return latest(true);
     S.at = { place, q: find.value };
     const months = [s.periods[3], s.periods[2]], hits = months.flatMap((m) => m.purchases).filter((x) => `${calm(x.name)}\n${x.category}`.toLowerCase().includes(q));
+    // Two parts of one purchase are one purchase.
+    const n = hits.filter((x) => !x.cut || !hits.some((y) => y.of === x.of && !y.cut && y.date === x.date && y.name === x.name)).length;
     at = -1;
     for (const e of box.children) e.classList.remove("on");
-    $("day-pick").textContent = `${hits.length} purchase${hits.length === 1 ? "" : "s"}, ${exact(hits.reduce((n, x) => n + x.cents, 0))}`;
+    $("day-pick").textContent = `${n} purchase${n === 1 ? "" : "s"}, ${exact(hits.reduce((n, x) => n + x.cents, 0))}`;
     $("day-hint").textContent = `From ${day(months[0].from)} to ${day(s.through)}. Bills are included.`;
-    rows(hits.sort((a, b) => b.date.localeCompare(a.date) || b.cents - a.cents), "None with that name.", true);
+    rows(hits.sort((a, b) => b.date.localeCompare(a.date) || dearer(a, b)), "None with that name.", true);
   };
   find.oninput = search;
   S.look = (name) => {
@@ -183,7 +237,7 @@ function dayChart(p, s) {
     const n = p.purchases.filter(fresh).length;
     $("day-pick").textContent = n ? `Latest purchases, ${n} new since ${day(S.since)}` : "Latest purchases";
     $("day-hint").textContent = "Tap a day above to see only that day.";
-    rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || b.cents - a.cents), "No purchases.", true);
+    rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true);
     // The search box comes with the whole list, so the short page stays short.
     const more = [...$("day-list").children].map((x) => x.querySelector("button.quiet")).find(Boolean);
     $("find-box").hidden = !open;
@@ -221,7 +275,7 @@ function dayChart(p, s) {
     S.at = { place, iso };
     $("day-pick").textContent = text;
     $("day-hint").textContent = "Tap the same day again to see the latest.";
-    rows(p.purchases.filter((x) => x.date === iso).sort((a, b) => b.cents - a.cents), "No purchases.");
+    rows(p.purchases.filter((x) => x.date === iso).sort(dearer), "No purchases.");
     box.setAttribute("aria-valuenow", String(i + 1));
     box.setAttribute("aria-valuetext", text);
   };

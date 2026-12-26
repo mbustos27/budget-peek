@@ -20,6 +20,19 @@ pub struct Move {
     pub always: bool,
 }
 
+/// The purchase as the page shows it, how much of it goes in another category, and which one. A part of 0 puts
+/// it back together.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cut {
+    pub date: NaiveDate,
+    pub name: String,
+    pub cents: i64,
+    pub part: i64,
+    #[serde(default)]
+    pub category: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Last {
     before: Vec<Rule>,
@@ -172,6 +185,42 @@ pub fn sort(dir: &Path, m: &Move, lines: &[&str]) -> Result<(), String> {
     spend::save(dir, &s)
 }
 
+/// Splits a purchase in two, or puts it back together. The purchase itself and the rules stay as they are.
+pub fn split(dir: &Path, c: &Cut, lines: &[&str]) -> Result<(), String> {
+    let s = spend::load(dir)?;
+    let at = s
+        .purchases
+        .iter()
+        .position(|p| p.date == c.date && p.cents == c.cents && !s.ignored(&p.merchant) && s.sort(p).1 == c.name)
+        .ok_or("That purchase is not in the list any more. The page has the current one in a moment.")?;
+    let old = s.split_purchases().get(&at).copied();
+    let mut all = s.splits.clone();
+    if let Some(n) = old {
+        all.remove(n);
+    }
+    let what = format!("{} {} on {}", c.name, crate::model::money(c.cents), c.date);
+    if c.part == 0 {
+        note(dir, &format!("{what}: back in one piece"))?;
+        return spend::save_splits(dir, &all);
+    }
+    if c.part < 0 || c.part >= c.cents {
+        return Err("The part has to be above $0 and under the whole price.".into());
+    }
+    if !categories(&s, lines).contains(&c.category) {
+        return Err("That category is not in the budget.".into());
+    }
+    let p = &s.purchases[at];
+    all.push(spend::Split {
+        date: p.date,
+        merchant: p.merchant.clone(),
+        cents: p.cents,
+        part: c.part,
+        category: c.category.clone(),
+    });
+    note(dir, &format!("{what}: {} of it to {}", crate::model::money(c.part), c.category))?;
+    spend::save_splits(dir, &all)
+}
+
 /// Puts the rules back, unless they were changed somewhere else since.
 pub fn undo(dir: &Path) -> Result<(), String> {
     let l: Last = crate::store::read_json(&last(dir))?.ok_or("There is no move to undo.")?;
@@ -243,6 +292,49 @@ mod tests {
             through: Some(d("2027-01-07")),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_split_purchase_counts_in_two_categories_and_goes_back_together() {
+        let dir = std::env::temp_dir().join(format!("peek-split-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        spend::save(&dir, &start()).unwrap();
+        let cut = |part: i64, category: &str| Cut {
+            date: d("2027-01-03"),
+            name: "RIDE EATS TOWN".into(),
+            cents: 3_000,
+            part,
+            category: category.into(),
+        };
+        let rows = || {
+            let v = spend::load(&dir).unwrap().view(d("2027-01-07"), &[]).unwrap();
+            let p = &v.periods[2];
+            let of = p.purchases.iter().filter(|b| b.of.is_some());
+            let of: Vec<_> = of.map(|b| (b.category.clone(), b.cents, b.cut)).collect();
+            (p.cents, of)
+        };
+        let all = rows().0;
+        for (part, category) in [(3_000, "Shopping"), (-1, "Shopping"), (100, "Nowhere")] {
+            assert!(split(&dir, &cut(part, category), &[]).is_err());
+        }
+        split(&dir, &cut(1_000, "Shopping"), &[]).unwrap();
+        split(&dir, &cut(1_200, "Dining out"), &[]).unwrap();
+        let two = vec![("Transit".to_string(), 1_800, false), ("Dining out".to_string(), 1_200, true)];
+        assert_eq!(rows(), (all, two.clone()), "the second split took the place of the first");
+        // The bank posts it a day later under another name.
+        let mut s = spend::load(&dir).unwrap();
+        s.purchases[1] = buy("2027-01-04", "RIDE EATS POSTED", "", 3_000);
+        spend::save(&dir, &s).unwrap();
+        assert_eq!(rows(), (all, two));
+        let posted = Cut {
+            date: d("2027-01-04"),
+            name: "RIDE EATS POSTED".into(),
+            ..cut(0, "")
+        };
+        split(&dir, &posted, &[]).unwrap();
+        assert_eq!(rows(), (all, vec![]));
+        assert!(std::fs::read_to_string(dir.join("sort.log")).unwrap().contains("$12"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -160,7 +160,9 @@ function draw(v) {
     if (S.view !== v) return;
     const lists = all.filter((x) => x.items && !S.lists.some((l) => l.id === x.id));
     if (lists.length) { S.lists.push(...lists); S.lists.sort((a, b) => a.at - b.at); relist(); }
-    if (joined(all.filter((x) => x.move)) && !S.sorting) repaint();
+    const split = all.filter((x) => x.split && !S.splits.some((c) => c.id === x.id));
+    if (split.length) S.splits = [...S.splits, ...split].sort((a, b) => a.at - b.at);
+    if ((joined(all.filter((x) => x.move)) || split.length) && !S.sorting) repaint();
   }).catch(() => {});
 }
 
@@ -176,28 +178,49 @@ const sorts = () => (S.view && !S.view.sample && S.view.sorts) || null;
 const nameless = (x) => x.name === "Private" || (sorts() || []).includes(x.name);
 
 /** On the web copy a change waits for the computer that makes the budget. This finds the one that waits for a purchase. */
-const waits = (x) => S.waiting.findLast(({ move: m }) => m.name === x.name && ((m.always && !nameless(x)) || (m.date === x.date && m.cents === x.cents)));
+const waits = (x) => (x.cut ? undefined : S.waiting.findLast(({ move: m }) => m.name === x.name && ((m.always && !nameless(x)) || (m.date === x.date && m.cents === (x.of ?? x.cents)))));
+
+/** The newest waiting split of each purchase. */
+const cuts = () => [...S.splits.reduce((m, { split: c }) => m.set(`${c.date} ${c.cents} ${c.name}`, c), new Map()).values()];
 
 /** The budget with the waiting changes made, so the page counts them before the computer does. Same sums as spend.rs. */
 function sorted(b) {
-  if (!S.waiting.length || !b.spending) return b;
+  const split = cuts();
+  if ((!S.waiting.length && !split.length) || !b.spending) return b;
   const v = JSON.parse(JSON.stringify(b)), s = v.spending, all = [...s.periods, ...s.weeks];
   const bills = new Set(all.flatMap((p) => p.purchases).filter((x) => x.covered).map((x) => x.category.toLowerCase()));
   for (const l of v.lines || []) if (l.category) bills.add(l.category.toLowerCase());
   const group = (rows, of) => rows.reduce((m, x) => m.set(of(x), [...(m.get(of(x)) || []), x]), new Map());
   const sum = (rows) => rows.reduce((n, x) => n + x.cents, 0), most = (a, z) => z.cents - a.cents || (a.name < z.name ? -1 : 1);
-  const moved = new Map();
+  const moved = [], bill = (c) => bills.has(c.toLowerCase());
   for (const p of all) {
     let changed = false;
+    // The two months hold every purchase once, for the comparisons below.
+    const went = (x, cents, from, to) => { changed = true; if (p === s.periods[2] || p === s.periods[3]) moved.push({ date: x.date, cents, from, to }); };
+    const whose = (c) => (x) => x.name === c.name && x.date === c.date && (x.of ?? x.cents) === c.cents;
+    // First in one piece, then moved, then split: the order does not matter to the computer either.
+    for (const c of split) {
+      const part = p.purchases.find((x) => whose(c)(x) && x.cut), rest = p.purchases.find((x) => whose(c)(x) && x.of && !x.cut);
+      if (!part || !rest) continue;
+      went(rest, part.cents, part.category, rest.category);
+      rest.cents = c.cents;
+      delete rest.of;
+      p.purchases.splice(p.purchases.indexOf(part), 1);
+    }
     for (const x of p.purchases) {
       const w = waits(x);
       if (!w || w.move.category === x.category) continue;
-      const old = { ...x };
+      went(x, x.cents, x.category, w.move.category);
       x.category = w.move.category;
-      x.covered = bills.has(x.category.toLowerCase());
-      changed = true;
-      // The two months hold every purchase once, for the comparisons below.
-      if (p === s.periods[2] || p === s.periods[3]) moved.set(x, old);
+      x.covered = bill(x.category);
+    }
+    for (const c of split.filter((x) => x.part)) {
+      const i = p.purchases.findIndex((x) => whose(c)(x) && !x.of), x = p.purchases[i];
+      if (!x) continue;
+      went(x, c.part, x.category, c.category);
+      x.of = c.cents;
+      x.cents -= c.part;
+      p.purchases.splice(i + 1, 0, { ...x, cents: c.part, category: c.category, covered: bill(c.category), cut: true });
     }
     if (!changed) continue;
     const daily = p.purchases.filter((x) => !x.covered);
@@ -209,12 +232,12 @@ function sorted(b) {
       merchants: [...group(rows, (x) => x.name)].map(([n, r]) => ({ name: n, cents: sum(r), count: r.length })).sort(most),
     })).sort((a, z) => a.covered - z.covered || most(a, z));
   }
-  for (const p of all) for (const [x, old] of moved) {
+  for (const p of all) for (const x of moved) {
     const w = p.before;
     if (!w || x.date < w.from || x.date > w.to) continue;
-    w.everyday_cents += (old.covered ? 0 : -x.cents) + (x.covered ? 0 : x.cents);
-    w.categories[old.category] = (w.categories[old.category] || 0) - x.cents;
-    w.categories[x.category] = (w.categories[x.category] || 0) + x.cents;
+    w.everyday_cents += (bill(x.from) ? 0 : -x.cents) + (bill(x.to) ? 0 : x.cents);
+    w.categories[x.from] = (w.categories[x.from] || 0) - x.cents;
+    w.categories[x.to] = (w.categories[x.to] || 0) + x.cents;
   }
   return v;
 }
@@ -269,6 +292,24 @@ async function move(path, body, said) {
     $("sorted").append(back);
     back.focus({ preventScroll: true });
   }
+}
+
+/** Splits a purchase, or puts it back together with a part of 0. `back` is the split that undoes it. */
+async function cut(body, said, back) {
+  if (globalThis.budgetPeekSend) {
+    S.splits.push(await globalThis.budgetPeekSend.send({ split: body }));
+    repaint();
+  } else {
+    await api("POST", "/api/split", body);
+    S.sorting = null;
+    await refresh();
+  }
+  $("sorted").replaceChildren(said, " ");
+  if (!back) return;
+  const undo = el("button", { type: "button", class: "quiet", text: "Undo" });
+  undo.addEventListener("click", () => { undo.disabled = true; cut(back, "Taken back.").catch((e) => { undo.disabled = false; $("sorted").replaceChildren(e.message, " ", undo); }); });
+  $("sorted").append(undo);
+  undo.focus({ preventScroll: true });
 }
 
 async function refresh() {

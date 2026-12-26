@@ -19,6 +19,20 @@ pub struct Spending {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ignore: Vec<String>,
     pub purchases: Vec<Purchase>,
+    /// Kept in splits.json, a file of its own, so an earlier version still reads the rest.
+    #[serde(skip)]
+    pub splits: Vec<Split>,
+}
+
+/// One purchase counted in two categories: `part` of it in `category`, and the rest where the rules put it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Split {
+    pub date: NaiveDate,
+    pub merchant: String,
+    pub cents: i64,
+    pub part: i64,
+    pub category: String,
 }
 
 impl Default for Spending {
@@ -29,6 +43,7 @@ impl Default for Spending {
             rules: vec![],
             ignore: vec![],
             purchases: vec![],
+            splits: vec![],
         }
     }
 }
@@ -104,6 +119,12 @@ pub struct Buy {
     pub covered: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seen: Option<NaiveDate>,
+    /// On both parts of a split purchase: what the whole one cost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of: Option<i64>,
+    /// The part that was put in another category.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -205,18 +226,53 @@ impl Spending {
 
     /// Every purchase from `from` to `to`, as shown.
     fn buys<'a>(&'a self, from: NaiveDate, to: NaiveDate, covered: &'a [&str]) -> impl Iterator<Item = Buy> + 'a {
-        let shown = move |p: &&Purchase| p.date >= from && p.date <= to && !self.ignored(&p.merchant);
-        self.purchases.iter().filter(shown).map(|p| {
+        let splits = self.split_purchases();
+        let shown = move |(_, p): &(usize, &Purchase)| p.date >= from && p.date <= to && !self.ignored(&p.merchant);
+        self.purchases.iter().enumerate().filter(shown).flat_map(move |(i, p)| {
             let (category, name) = self.sort(p);
-            Buy {
+            let split = splits.get(&i).map(|n| &self.splits[*n]);
+            let bill = |c: &str| covered.iter().any(|x| x.eq_ignore_ascii_case(c));
+            let whole = Buy {
                 date: p.date,
                 name,
-                cents: p.cents,
+                cents: p.cents - split.map_or(0, |x| x.part),
                 seen: p.seen,
-                covered: covered.iter().any(|c| c.eq_ignore_ascii_case(&category)),
+                covered: bill(&category),
                 category,
-            }
+                of: split.map(|_| p.cents),
+                cut: false,
+            };
+            let part = split.map(|x| Buy {
+                cents: x.part,
+                covered: bill(&x.category),
+                category: x.category.clone(),
+                cut: true,
+                ..whole.clone()
+            });
+            std::iter::once(whole).chain(part)
         })
+    }
+
+    /// Which purchase each split belongs to: the place in `purchases`, and the place in `splits`. A pending
+    /// purchase can post under another name or day, as in `import`.
+    pub(crate) fn split_purchases(&self) -> HashMap<usize, usize> {
+        let mut found: HashMap<usize, usize> = HashMap::new();
+        let mut left = vec![];
+        for (n, x) in self.splits.iter().enumerate() {
+            let same = |p: &Purchase| (p.date, &p.merchant, p.cents) == (x.date, &x.merchant, x.cents);
+            match (0..self.purchases.len()).find(|i| !found.contains_key(i) && same(&self.purchases[*i])) {
+                Some(i) => drop(found.insert(i, n)),
+                None => left.push(n),
+            }
+        }
+        for n in left {
+            let x = &self.splits[n];
+            let near = |p: &Purchase| p.cents == x.cents && (p.date - x.date).num_days().abs() <= 5 && !self.ignored(&p.merchant);
+            if let Some(i) = (0..self.purchases.len()).find(|i| !found.contains_key(i) && near(&self.purchases[*i])) {
+                found.insert(i, n);
+            }
+        }
+        found
     }
 
     /// As many days of the period before as this one has purchases for, so a week that is still
@@ -412,7 +468,13 @@ pub(crate) fn cells(text: &str) -> Result<Vec<Vec<String>>, String> {
 }
 
 pub fn load(dir: &Path) -> Result<Spending, String> {
-    crate::store::read_json(&dir.join("spending.json")).map(Option::unwrap_or_default)
+    let mut s: Spending = crate::store::read_json(&dir.join("spending.json"))?.unwrap_or_default();
+    s.splits = crate::store::read_json(&dir.join("splits.json"))?.unwrap_or_default();
+    Ok(s)
+}
+
+pub fn save_splits(dir: &Path, all: &[Split]) -> Result<(), String> {
+    crate::store::write_json(&dir.join("splits.json"), &all)
 }
 
 fn prev(dir: &Path) -> PathBuf {
@@ -428,7 +490,13 @@ pub fn previous(dir: &Path) -> Result<Spending, String> {
 /// same thing again keeps it.
 pub fn save(dir: &Path, s: &Spending) -> Result<(), String> {
     let p = dir.join("spending.json");
-    if p.exists() && crate::store::read_json(&p).ok().flatten().as_ref() != Some(s) {
+    let same = |old: Spending| {
+        Spending {
+            splits: s.splits.clone(),
+            ..old
+        } == *s
+    };
+    if p.exists() && !crate::store::read_json(&p).ok().flatten().is_some_and(same) {
         let prev = prev(dir);
         std::fs::copy(&p, &prev).map_err(|e| format!("{} could not be written: {e}", prev.display()))?;
     }

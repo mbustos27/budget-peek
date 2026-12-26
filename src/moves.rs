@@ -23,6 +23,9 @@ struct Sent {
     /// Items on the shopping list, the way they are now.
     #[serde(default)]
     items: Option<Vec<list::Item>>,
+    /// A purchase split in two, or put back together.
+    #[serde(default)]
+    split: Option<sort::Cut>,
     /// The id of a change to take back.
     #[serde(default)]
     undo: Option<String>,
@@ -91,6 +94,16 @@ pub fn apply(dir: &Path, file: &Path) -> Result<Vec<String>, String> {
             let n = items.len();
             said.push(match list::put(dir, items, x.at) {
                 Ok(()) => format!("Shopping list: {n} changed."),
+                Err(e) => format!("Not changed: {e}"),
+            });
+            continue;
+        }
+        if let Some(c) = x.split {
+            // The page takes one back with another split, so this stays out of the undo too.
+            let b = store::load(dir)?.unwrap_or_default();
+            said.push(match sort::split(dir, &c, &b.covered()) {
+                Ok(()) if c.part == 0 => format!("{} is in one piece again.", c.name),
+                Ok(()) => format!("{} is split, with a part in {}.", c.name, c.category),
                 Err(e) => format!("Not changed: {e}"),
             });
             continue;

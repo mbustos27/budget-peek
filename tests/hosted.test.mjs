@@ -255,19 +255,23 @@ test("a sort shows on the phone at once with the same numbers the computer gets 
   const buys = (b) => b.spending.periods[2].purchases.concat(b.spending.periods[3].purchases), covered = buys(first).find((x) => x.covered), daily = buys(first).filter((x) => !x.covered);
   const names = [...new Set(daily.map((x) => x.name))], often = names.sort((a, z) => daily.filter((x) => x.name === z).length - daily.filter((x) => x.name === a).length)[0];
   const x = daily.find((y) => y.name === often), one = daily.find((y) => y.name !== often), other = daily.find((y) => y.category !== x.category).category;
-  const cases = [[x, other, true], [one, covered.category, false], [covered, x.category, false]];
-  c.S_ = { first, waiting: [] };
+  // A number in place of true or false splits that much off. 0 puts the purchase back together.
+  const cases = [[x, other, true], [one, covered.category, false], [covered, x.category, false],
+    [x, covered.category, 300], [x, one.category, true], [one, x.category, 100], [one, "", 0], [covered, other, 200], [covered, other, 450]];
+  c.S_ = { first, waiting: [], splits: [] };
   let at = 0;
-  for (const [y, category, always] of cases) {
-    const m = { date: y.date, name: y.name, cents: y.cents, category, always };
-    c.S_.waiting.push({ id: String(++at), at, move: m });
-    const now = JSON.parse(vm.runInContext("S.view = { sorts: ['Nothing'] }; S.waiting = S_.waiting; JSON.stringify(sorted(S_.first).spending)", c));
-    await phone.send({ move: m });
+  for (const [y, category, how] of cases) {
+    const cut = typeof how === "number", m = { date: y.date, name: y.name, cents: y.cents, category, ...(cut ? { part: how } : { always: how }) }, body = cut ? { split: m } : { move: m };
+    (cut ? c.S_.splits : c.S_.waiting).push({ id: String(++at), at, ...body });
+    const page = (from) => { c.from = from; return JSON.parse(vm.runInContext("S.view = { sorts: ['Nothing'] }; S.waiting = S_.waiting; S.splits = S_.splits; JSON.stringify(sorted(from).spending)", c)); }, now = page(first);
+    await phone.send(body);
     writeFileSync(join(home, "m.json"), JSON.stringify(sent.splice(0)));
-    assert.match(run("moves", join(home, "m.json")), /goes in/);
+    assert.match(run("moves", join(home, "m.json")), /goes in|is split|one piece/);
     const later = show().spending;
     assert.notDeepEqual(now, first.spending);
-    for (const part of ["periods", "weeks"]) now[part].forEach((p, i) => {
+    assert.equal(later.periods[3].cents + later.periods[2].cents, first.spending.periods[3].cents + first.spending.periods[2].cents, "no money appears or goes");
+    // The page still has the changes when the new numbers come, and counts them once.
+    for (const mine of [now, page(show())]) for (const part of ["periods", "weeks"]) mine[part].forEach((p, i) => {
       const drop = (q) => JSON.parse(JSON.stringify({ ...q, before: q.before && { ...q.before, categories: Object.fromEntries(Object.entries(q.before.categories).filter(([, n]) => n).sort()) } }));
       assert.deepEqual(drop(p), drop(later[part][i]), `${part} ${i}, ${m.name} to ${category}`);
     });

@@ -117,6 +117,8 @@ peek season set --usual 780 --line 1100
 - `peek sorting on` lets a tap on a purchase move it to another category, in the window on this computer only, with an
   undo. `sort.log` in the data folder has a line for each move, and `peek sorting off` turns it off. The web copy can do it
   [from a phone](docs/WEB-COPY.md#sorting-from-the-phone) too.
+- **Split in two**, under a tapped purchase, counts part of it in another category. The bank's purchase stays as it is, the
+  parts are kept in `splits.json`, and **Put it back together** undoes it.
 - `peek spend week-start fri` sets the first day of the week.
 
 This week runs on its own paycheck when pay is weekly (`peek pay add`), and on the average otherwise. A running

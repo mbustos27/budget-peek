@@ -144,7 +144,7 @@ function sender(raw, salt) {
         } catch (_) { /* Made with another key. */ }
       }
       const back = new Set(all.map((x) => x.undo));
-      return all.filter((x) => (x.move || x.items) && !back.has(x.id)).sort((a, b) => a.at - b.at);
+      return all.filter((x) => (x.move || x.items || x.split) && !back.has(x.id)).sort((a, b) => a.at - b.at);
     },
   };
 }
