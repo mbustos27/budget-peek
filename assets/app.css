@@ -293,6 +293,10 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .card .day-pick { color: var(--text); margin: 0; font-variant-numeric: tabular-nums; }
 .days { touch-action: pan-y; cursor: pointer; border-radius: .5rem; display: flex; align-items: stretch; gap: 2px; height: 8.5rem; margin-top: 1.25rem; }
 .days.week { gap: .4rem; }
+.days.lined { position: relative; isolation: isolate; }
+.days.lined::before { content: ""; position: absolute; z-index: -1; inset: auto 0 calc(1.4rem + var(--line) * 5.75rem); border-top: 2px dashed var(--edge); }
+.days.lined .day b { background: var(--surface); padding: 0 .2rem; }
+#day-line { margin: .5rem 0 0; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: .8125rem; color: var(--muted); }
 .day b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
 .day i { width: 100%; max-width: 2.5rem; min-height: 2px; height: calc(var(--h) * 5.75rem); border-radius: 4px 4px 0 0; background: var(--accent); }

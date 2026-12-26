@@ -213,7 +213,14 @@ function halves(x, now, close) {
 
 /** One bar per day. A tap, a drag or the arrow keys pick a day, and its purchases show under the bars. */
 function dayChart(p, s) {
-  const box = $("days"), week = p.days.length === 7, top = Math.max(1, ...p.days);
+  const box = $("days"), week = p.days.length === 7;
+  // The running week has a line at an even share of what it started with.
+  const now = S.view && S.view.budget && S.view.budget.week && p.from === s.periods[0].from && thisWeek({ week: S.view.budget.week, spending: s });
+  const share = week && now && now.start > 0 ? Math.floor(now.start / 7) : 0, top = Math.max(1, share, ...p.days);
+  box.classList.toggle("lined", !!share);
+  box.style.setProperty("--line", share / top);
+  $("day-line").hidden = !share;
+  $("day-line").textContent = share ? `The dashed line is ${floor(share)} a day, an even share of this week's ${floor(now.start)}.` : "";
   const days = p.days.map((cents, i) => {
     const d = new Date(p.from + "T12:00:00");
     d.setDate(d.getDate() + i);

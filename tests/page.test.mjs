@@ -70,6 +70,14 @@ test("what is owed shows as one total, and not at all when it is nothing", () =>
   assert.doesNotMatch(see("balances").textContent, /Owed/);
 });
 
+test("the running week has a line at an even share of what it started with", () => {
+  const { run, see } = page("2026-12-20T09:00:00"), p = { label: "This week", from: "2026-12-18", to: "2026-12-24", everyday_cents: 6000, days: [1000, 2000, 3000, 0, 0, 0, 0], purchases: [] };
+  const show = (start, on = p) => { run("S.view = { budget: { week: { left_cents: v[0] } } }; dayChart(v[2], v[1])", [start, { through: "2026-12-20", periods: [p] }, on]); return see("day-line").hidden ? "" : see("day-line").textContent; };
+  assert.equal(show(70000), "The dashed line is $100 a day, an even share of this week's $700.");
+  assert.equal(show(-500), "", "a week that started with nothing has no share");
+  assert.equal(show(70000, { ...p, from: "2026-12-11", to: "2026-12-17" }), "", "an older week");
+});
+
 test("purchases with no category are listed with the categories used most", () => {
   const { run, see } = page(), buy = (date, name, cents, category, x = {}) => ({ date, name, cents, category, ...x }), no = "Not sorted yet";
   const show = (now, old, sorts = ["Fuel", "Coffee", "Rent", "Pets", no]) => { run("S.view = { sorts: v.sorts }; toSort(v.s)", { sorts, s: { periods: [null, null, { purchases: now }, { purchases: old }] } }); return see("tosort-box").hidden ? "" : see("tosort-h").textContent + " " + see("tosort").textContent; };
