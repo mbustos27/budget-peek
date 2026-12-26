@@ -74,6 +74,12 @@ test("the running week has a line at an even share of what it started with", () 
   const { run, see } = page("2026-12-20T09:00:00"), p = { label: "This week", from: "2026-12-18", to: "2026-12-24", everyday_cents: 6000, days: [1000, 2000, 3000, 0, 0, 0, 0], purchases: [] };
   const show = (start, on = p) => { run("S.view = { budget: { week: { left_cents: v[0] } } }; dayChart(v[2], v[1])", [start, { through: "2026-12-20", periods: [p] }, on]); return see("day-line").hidden ? "" : see("day-line").textContent; };
   assert.equal(show(70000), "The dashed line is $100 a day, an even share of this week's $700.");
+  const key = (k) => { see("days").onkeydown({ key: k, preventDefault() {} }); return see("day-line").textContent; };
+  assert.equal(key("Home"), "$90 below the dashed line, $100 a day.");
+  assert.match(key("Escape"), /^The dashed line is/);
+  show(14000);
+  assert.equal(key("End"), "$10 above the dashed line, $20 a day.");
+  assert.equal(key("ArrowLeft"), "On the dashed line, $20 a day.");
   assert.equal(show(-500), "", "a week that started with nothing has no share");
   assert.equal(show(70000, { ...p, from: "2026-12-11", to: "2026-12-17" }), "", "an older week");
 });

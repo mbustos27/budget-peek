@@ -220,7 +220,13 @@ function dayChart(p, s) {
   box.classList.toggle("lined", !!share);
   box.style.setProperty("--line", share / top);
   $("day-line").hidden = !share;
-  $("day-line").textContent = share ? `The dashed line is ${floor(share)} a day, an even share of this week's ${floor(now.start)}.` : "";
+  /** What the line is, or how far a picked day is from it. */
+  const line = (cents) => {
+    const gap = cents === undefined ? 0 : cents - share;
+    $("day-line").textContent = !share ? "" : cents === undefined ? `The dashed line is ${floor(share)} a day, an even share of this week's ${floor(now.start)}.`
+      : Math.abs(gap) < 100 ? `On the dashed line, ${floor(share)} a day.` : `${floor(Math.abs(gap))} ${gap > 0 ? "above" : "below"} the dashed line, ${floor(share)} a day.`;
+  };
+  line();
   const days = p.days.map((cents, i) => {
     const d = new Date(p.from + "T12:00:00");
     d.setDate(d.getDate() + i);
@@ -248,6 +254,7 @@ function dayChart(p, s) {
     // Two parts of one purchase are one purchase.
     const n = hits.filter((x) => !x.cut || !hits.some((y) => y.of === x.of && !y.cut && y.date === x.date && y.name === x.name)).length;
     at = -1;
+    line();
     for (const e of box.children) e.classList.remove("on");
     $("day-pick").textContent = `${n} purchase${n === 1 ? "" : "s"}, ${exact(hits.reduce((n, x) => n + x.cents, 0))}`;
     $("day-hint").textContent = `From ${day(months[0].from)} to ${day(s.through)}. Bills are included.`;
@@ -266,6 +273,7 @@ function dayChart(p, s) {
   /** Without a picked day, the newest purchases show, and the button under them shows the rest. */
   const latest = (open) => {
     at = -1;
+    line();
     S.at = { place, all: open };
     find.value = "";
     for (const e of box.children) e.classList.remove("on");
@@ -302,6 +310,7 @@ function dayChart(p, s) {
     i = Math.max(0, Math.min(last, i));
     if (i === at) return;
     at = i;
+    line(days[i].cents);
     $("find-box").hidden = true;
     $("find-open").hidden = false;
     [...box.children].forEach((e, n) => e.classList.toggle("on", n === i));
