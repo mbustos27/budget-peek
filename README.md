@@ -75,7 +75,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek balance set checking 640` | set a balance |
 | `peek owed 40` | what others owe you, as one total beside the balances; `0` takes it off |
 | `peek try 60` | what a purchase would leave |
-| `peek alerts on` | a phone notification, with no amounts, the day before a bill and when the money will not cover the bills before the next paycheck. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
+| `peek alerts on` | a phone notification, with no amounts, the day before a bill, when the money will not cover the bills before the next paycheck, and when a subscription costs more than last month. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
 | `peek list add "Dish soap" --price 4.49` | put something on the shopping list; `check`, `price`, `remove` and `clear` change it, `peek list` prints it |
 | `peek list prices FILE` | load what the items cost at different stores; the page puts the lowest per ounce first and shows what a set saves ([the file](docs/PRICES.md)) |

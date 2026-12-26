@@ -169,7 +169,7 @@ enum Cmd {
     /// Make the changes a phone sent. tools/moves.mjs runs this.
     #[command(hide = true)]
     Moves { file: std::path::PathBuf },
-    /// A phone notification the day before a bill, and when the money will not cover the bills before the next
+    /// A phone notification the day before a bill, when a subscription costs more, and when the money will not cover the bills before the next
     /// paycheck. Off until turned on.
     #[command(subcommand)]
     Alerts(AlertsCmd),
@@ -1200,12 +1200,14 @@ fn run(cmd: Cmd) -> Result<(), String> {
                         .map(|x| x.date)
                         .filter(|d| (0..=1).contains(&(*d - today).num_days()))
                         .max();
-                    push::send(
-                        &dir,
-                        v.payday.filter(|p| today < p.date && p.left_cents < 0).map(|p| p.date),
-                        due,
-                        test,
-                    )?
+                    // An old one is no news: the page has shown it for days.
+                    let raise = v
+                        .spending
+                        .as_ref()
+                        .and_then(|s| s.raised())
+                        .filter(|d| (today - *d).num_days() <= 7);
+                    let short = v.payday.filter(|p| today < p.date && p.left_cents < 0).map(|p| p.date);
+                    push::send(&dir, push::News { short, due, raise }, test)?
                 }
             }
         ),

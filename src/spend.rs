@@ -88,6 +88,32 @@ pub struct SpendView {
     pub weeks: Vec<Period>,
 }
 
+impl SpendView {
+    /// The day of the newest subscription charge that is higher than last month's. As on the page, one charge in
+    /// each month is a price that can be compared, and several are different things.
+    pub fn raised(&self) -> Option<NaiveDate> {
+        let find = |l: &str| self.periods.iter().find(|p| p.label == l);
+        let charges = |p: &Period| {
+            let mut by: HashMap<String, Vec<(i64, NaiveDate)>> = HashMap::new();
+            for x in &p.purchases {
+                let sub = ["subscription", "subscriptions"].contains(&&*x.category.to_lowercase());
+                if sub && x.cents > 0 && x.of.is_none() {
+                    by.entry(x.name.clone()).or_default().push((x.cents, x.date));
+                }
+            }
+            by
+        };
+        let old = charges(find("Last month")?);
+        charges(find("This month")?)
+            .iter()
+            .filter_map(|(name, now)| match (&now[..], &old.get(name)?[..]) {
+                ([(new, day)], [(was, _)]) if new > was => Some(*day),
+                _ => None,
+            })
+            .max()
+    }
+}
+
 const WEEKS: i64 = 8;
 
 #[derive(Debug, Serialize)]
@@ -557,6 +583,33 @@ mod tests {
             ..Default::default()
         });
         s
+    }
+
+    #[test]
+    fn only_one_charge_in_each_month_can_have_gone_up() {
+        let buy = |date: &str, merchant: &str, cents: i64| Purchase {
+            date: d(date),
+            merchant: merchant.into(),
+            category: if merchant == "Cafe" { "Coffee" } else { "Subscriptions" }.into(),
+            cents,
+            seen: None,
+        };
+        let raised = |all: &[(&str, &str, i64)]| {
+            let s = Spending {
+                through: Some(d("2027-02-20")),
+                purchases: all.iter().map(|(a, b, c)| buy(a, b, *c)).collect(),
+                ..Default::default()
+            };
+            s.view(d("2027-02-20"), &["Subscriptions"]).unwrap().raised()
+        };
+        let film = ("2027-01-10", "Film Club", 1_599);
+        assert_eq!(raised(&[film, ("2027-02-10", "Film Club", 1_849)]), Some(d("2027-02-10")));
+        assert_eq!(raised(&[film, ("2027-02-10", "Film Club", 1_599)]), None);
+        assert_eq!(raised(&[film, ("2027-02-10", "Film Club", 1_499)]), None);
+        assert_eq!(raised(&[film, ("2027-02-10", "News", 900)]), None, "a new one is not a higher one");
+        let twice = [film, ("2027-02-10", "Film Club", 1_849), ("2027-02-12", "Film Club", 500)];
+        assert_eq!(raised(&twice), None);
+        assert_eq!(raised(&[("2027-01-10", "Cafe", 400), ("2027-02-10", "Cafe", 900)]), None);
     }
 
     #[test]

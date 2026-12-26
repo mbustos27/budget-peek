@@ -34,6 +34,20 @@ pub struct Alerts {
     /// The due date of the last bill that was told about.
     #[serde(default)]
     told_bill: Option<NaiveDate>,
+    /// The day of the last higher subscription charge that was told about.
+    #[serde(default)]
+    told_raise: Option<NaiveDate>,
+}
+
+/// What there is to tell.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct News {
+    /// The payday the money does not reach.
+    pub short: Option<NaiveDate>,
+    /// The date of a bill due by tomorrow.
+    pub due: Option<NaiveDate>,
+    /// The day a subscription charged more than the month before.
+    pub raise: Option<NaiveDate>,
 }
 
 fn file(dir: &Path) -> PathBuf {
@@ -162,15 +176,13 @@ fn post(address: &str, auth: &str) -> Result<u16, String> {
         .map_err(|_| "curl gave no answer code.".to_string())
 }
 
-/// `short` is the payday the money does not reach, and `due` the date of a bill due by tomorrow, if there is one.
-pub fn send(dir: &Path, short: Option<NaiveDate>, due: Option<NaiveDate>, test: bool) -> Result<String, String> {
-    send_with(dir, short, due, test, post)
+pub fn send(dir: &Path, news: News, test: bool) -> Result<String, String> {
+    send_with(dir, news, test, post)
 }
 
 fn send_with(
     dir: &Path,
-    short: Option<NaiveDate>,
-    due: Option<NaiveDate>,
+    News { short, due, raise }: News,
     test: bool,
     post: impl Fn(&str, &str) -> Result<u16, String>,
 ) -> Result<String, String> {
@@ -183,11 +195,12 @@ fn send_with(
         if short.is_none() && a.told.take().is_some() {
             store::write_json(&file(dir), &a)?;
         }
-        if due <= a.told_bill && short == a.told {
-            return Ok(if short.is_some() || due.is_some() {
+        if due <= a.told_bill && raise <= a.told_raise && short == a.told {
+            return Ok(if short.is_some() || due.is_some() || raise.is_some() {
                 "Already told about this. No alert sent.".into()
             } else {
-                "The bills before the next paycheck are covered, and none is due by tomorrow. No alert sent.".into()
+                "The bills before the next paycheck are covered, none is due by tomorrow, and no subscription went up. No alert sent."
+                    .into()
             });
         }
     }
@@ -209,6 +222,7 @@ fn send_with(
     if !test && sent > 0 {
         a.told = short;
         a.told_bill = a.told_bill.max(due);
+        a.told_raise = a.told_raise.max(raise);
     }
     store::write_json(&file(dir), &a)?;
     let mut said = format!("Alert sent to {sent} phone{}.", if sent == 1 { "" } else { "s" });
@@ -266,7 +280,8 @@ mod tests {
         let day = |s: &str| Some(s.parse::<NaiveDate>().unwrap());
         on(&d).unwrap();
         add(&d, PHONE).unwrap();
-        let go = |short, due| send_with(&d, short, due, false, |_, _| Ok(201)).unwrap().starts_with("Alert sent");
+        let tell = |n| send_with(&d, n, false, |_, _| Ok(201)).unwrap().starts_with("Alert sent");
+        let go = |short, due| tell(News { short, due, raise: None });
         assert!(go(None, day("2027-01-06")), "the day before");
         assert!(!go(None, day("2027-01-06")), "the day itself");
         assert!(!go(None, None));
@@ -274,6 +289,16 @@ mod tests {
         assert!(!go(day("2027-01-15"), None));
         assert!(go(day("2027-01-15"), day("2027-01-10")), "the next bill");
         assert!(!go(None, day("2027-01-10")));
+        let raise = |s: &str| {
+            tell(News {
+                raise: day(s),
+                ..Default::default()
+            })
+        };
+        assert!(raise("2027-01-09"), "a subscription went up");
+        assert!(!raise("2027-01-09"));
+        assert!(!go(None, day("2027-01-10")));
+        assert!(raise("2027-01-12"), "another one did");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -284,7 +309,11 @@ mod tests {
         let calls = RefCell::new(vec![]);
         let code = RefCell::new(201);
         let go = |short, test| {
-            send_with(&d, short, None, test, |a, h| {
+            let news = News {
+                short,
+                ..Default::default()
+            };
+            send_with(&d, news, test, |a, h| {
                 calls.borrow_mut().push((a.to_string(), h.to_string()));
                 Ok(*code.borrow())
             })

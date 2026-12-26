@@ -121,7 +121,7 @@ test("the alert shows its fixed words, and a tap opens the budget", async () => 
   vm.runInContext(readFileSync(join(dir, "out/files/sw.js"), "utf8"), vm.createContext({ self, URL, caches: {}, location: { origin: "https://peek.example" } }));
   const fire = async (name, e = {}) => { on[name]({ waitUntil: (p) => { wait = p; }, ...e }); await wait; };
   await fire("push", { data: null });
-  assert.deepEqual(shown, [["Budget", "A bill is due by tomorrow, or the bills before the next paycheck are more than what is in the account. Open to see which."]]);
+  assert.deepEqual(shown, [["Budget", "A bill is due by tomorrow, the bills before the next paycheck are more than what is in the account, or a subscription went up. Open to see which."]]);
   assert.doesNotMatch(shown[0].join(" "), /\d|\$/, "no amounts on the lock screen");
   let closed = 0;
   const notification = { close: () => { closed++; } };
