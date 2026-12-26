@@ -19,13 +19,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo test --locked --release
       - run: cargo build --locked --release
       - run: |
           mkdir out && cp target/release/peek* LICENSE THIRD-PARTY.md out/ && rm -f out/*.d out/*.pdb && cd out
           if [ "$RUNNER_OS" = Windows ]; then 7z a "../${{ matrix.file }}" .; else tar czf "../${{ matrix.file }}" .; fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.file }}
           path: ${{ matrix.file }}
@@ -34,12 +34,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           merge-multiple: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: budget-peek-*
       - run: |
           sha256sum budget-peek-* > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes budget-peek-* SHA256SUMS.txt

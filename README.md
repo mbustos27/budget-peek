@@ -43,6 +43,7 @@ or month before, and which bills come out before the next paycheck.
 ## Start
 
 1. Download the file for [Windows, Mac or Linux](https://github.com/mbustos27/budget-peek/releases/latest) and unpack it.
+   To check that a file was built by this repository (releases after 0.4.0): `gh attestation verify <file> -R mbustos27/budget-peek`.
 2. In a terminal in that folder, run `peek ui` (`./peek ui` on Mac and Linux).
 
 Or with [Rust](https://rustup.rs), which is also the way on an Intel Mac:
