@@ -26,10 +26,15 @@ function shopping(b) {
   capped($("list-sets"), sets, 1, "");
   tripBox(open, can);
   const priced = open.filter((x) => x.cents), sum = priced.reduce((n, x) => n + x.cents, 0), w = thisWeek(b);
-  const left = w ? w.left - sum : 0;
   $("list-sum").textContent = !sum ? (open.length && can ? "Prices are optional. With one, the total shows here." : "")
-    : `${exact(sum)}${priced.length < open.length ? ` for ${priced.length} of ${open.length}` : " in all"}.${!w ? "" : w.left <= 0 ? " Nothing is left this week." : left < 0 ? ` That is ${exact(-left)} more than what is left this week.` : ` It would leave ${floor(left)} this week.`}`;
+    : `${exact(sum)}${priced.length < open.length ? ` for ${priced.length} of ${open.length}` : " in all"}.${after(sum, w)}`;
   $("list-clear").hidden = !can || !done.length;
+}
+
+/** What the week has left once this much of it is spent. */
+function after(cents, w) {
+  const left = w ? w.left - cents : 0;
+  return !w ? "" : w.left <= 0 ? " Nothing is left this week." : left < 0 ? ` That is ${exact(-left)} more than what is left this week.` : ` It would leave ${floor(left)} this week.`;
 }
 
 /** What a store asks for one ounce, or whatever the item is measured in. */

@@ -313,6 +313,10 @@ test("the cheapest trip counts the gas for the whole loop, and one more stop onl
   assert.match(show(3, p, [{ items: ["a", "b"], offers: [o("Near", 600)] }]), /^Cheapest trip: Near\$6\.20 with/, "a set is one price for both");
   assert.match(show(3, { a: p.a }), /Not counted, with no confirmed price at a store nearby: Rice\./);
   assert.equal(show(3, { a: [o("Elsewhere", 100)] }), "", "no store nearby has a price");
+  // The week pays for the gas too.
+  const week = (left) => { run("S.view = v; shopping(v.budget)", { budget: { week: { left_cents: left }, spending: { through: "2026-12-20", periods: [{ from: "2026-12-18", to: "2026-12-24", everyday_cents: 4000 }] } }, list, prices: p, sets: [], trip: trip(3) }); return see("trip").textContent; };
+  assert.match(week(10000), /^Cheapest trip: Far\$7\.90 with \$0\.60 of gas\. It would leave \$52 this week\./);
+  assert.match(week(4750), /of gas\. That is \$0\.40 more than what is left this week\./);
   // A store that closed is left out, and comes back.
   show(3, p);
   const press = (what) => { const find = (n) => (typeof n === "string" ? null : n.onclick && n.textContent === what ? n : n.kids.map(find).find(Boolean)); find(see("trip")).onclick(); return see("trip").textContent; };

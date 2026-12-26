@@ -109,8 +109,9 @@ function tripBox(open, can) {
   if (rumor && rumor.total < best.total) lines.push(`With prices not confirmed at the store: ${rumor.order.map((i) => branch(t.places[i])).join(" and ")}: ${exact(rumor.total)} with gas, ${exact(best.total - rumor.total)} less, ${drive(rumor)}.`);
   const out = open.filter((x) => !found.items.includes(x)).map((x) => x.name);
   if (out.length) lines.push(`Not counted, with no confirmed price at a store nearby: ${names(out)}.`);
+  const week = after(best.total, thisWeek(S.view.budget));
   const name = (id) => open.find((x) => x.id === id).name;
-  const d = el("details", {}, el("summary", {}, el("span", {}, el("b", { text: `Cheapest trip: ${storesOf(t, best)}` }), el("span", { class: "tag", text: `${exact(best.total)} with ${exact(best.gas)} of gas` }))));
+  const d = el("details", {}, el("summary", {}, el("span", {}, el("b", { text: `Cheapest trip: ${storesOf(t, best)}` }), el("span", { class: "tag", text: `${exact(best.total)} with ${exact(best.gas)} of gas${week && `.${week}`}` }))));
   const use = el("button", { type: "button", class: "quiet", text: "Use these prices" });
   use.addEventListener("click", () => change(best.deals.flatMap(({ ids, o }) => {
     const items = ids.map((id) => open.find((x) => x.id === id)), parts = split(o.cents, items.map(lowest));
