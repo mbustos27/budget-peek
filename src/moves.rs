@@ -3,7 +3,7 @@
 //! Each change has an id and is used once, so an old one that is handed over again does nothing.
 
 use crate::spend::Rule;
-use crate::{list, seal, sort, spend, store};
+use crate::{list, prices, seal, sort, spend, store};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -26,6 +26,9 @@ struct Sent {
     /// A purchase split in two, or put back together.
     #[serde(default)]
     split: Option<sort::Cut>,
+    /// A price seen in a store, for something on the list.
+    #[serde(default)]
+    price: Option<prices::Typed>,
     /// The id of a change to take back.
     #[serde(default)]
     undo: Option<String>,
@@ -94,6 +97,14 @@ pub fn apply(dir: &Path, file: &Path) -> Result<Vec<String>, String> {
             let n = items.len();
             said.push(match list::put(dir, items, x.at) {
                 Ok(()) => format!("Shopping list: {n} changed."),
+                Err(e) => format!("Not changed: {e}"),
+            });
+            continue;
+        }
+        if let Some(t) = x.price {
+            let t = prices::Typed { at: x.at, ..t };
+            said.push(match prices::put(dir, t, chrono::Local::now().date_naive()) {
+                Ok(()) => "Shopping list: a store's price changed.".into(),
                 Err(e) => format!("Not changed: {e}"),
             });
             continue;

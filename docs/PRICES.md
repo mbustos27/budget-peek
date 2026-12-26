@@ -4,6 +4,9 @@
 each item, the lowest per ounce first, with a link and the day each price was seen. **Use** puts one of them on the item, so
 the total beside what is left this week follows.
 
+A price you see on a shelf can be typed under its item, on the computer or on the phone: the store, the price and, to
+compare packs, the size. The newest one from each store counts, **Take off** removes it, and loading a file leaves it alone.
+
 This program asks no store for prices. The file comes from you, or from a tool of yours that looks them up:
 
 ```json

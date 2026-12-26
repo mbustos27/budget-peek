@@ -206,8 +206,12 @@ test("a change made on the phone reaches the budget, and one taken back does not
   await phone.send({ items: [soap] });
   await phone.send({ at: Date.now() + 5, items: [{ ...soap, done: true }] });
   assert.equal((await phone.waiting()).filter((x) => x.items).length, 2);
+  // So does a price seen in a store.
+  const seen = { item: soap.id, store: "Quill Corner", cents: 415, size: 12, unit: "oz", on: new Date().toLocaleDateString("en-CA") };
+  await phone.send({ at: Date.now() + 6, price: seen });
+  assert.deepEqual({ ...(await phone.waiting()).find((x) => x.price).price }, seen);
   const stored = [...MOVES.m.values()].join("");
-  for (const word of [soap.name, a.name, other(a), String(a.cents)]) assert.ok(!stored.includes(word), "Cloudflare holds nothing readable");
+  for (const word of [soap.name, seen.store, a.name, other(a), String(a.cents)]) assert.ok(!stored.includes(word), "Cloudflare holds nothing readable");
   // The computer collects them from a stand-in for Cloudflare's API.
   const real = globalThis.fetch, asked = [];
   let fail = false;
@@ -221,11 +225,11 @@ test("a change made on the phone reaches the budget, and one taken back does not
   const said = [], go = () => collect({ token: "tok", account: "acc", namespace: "ns", apply: (texts) => { const f = join(home, "in.json"); writeFileSync(f, JSON.stringify(texts)); said.push(run("moves", f)); } });
   try {
     await assert.rejects(collect({ token: "tok", account: "acc", namespace: "ns", apply: () => { throw new Error("peek stopped"); } }), /peek stopped/);
-    assert.equal(MOVES.m.size, 5, "kept when peek could not take them");
+    assert.equal(MOVES.m.size, 6, "kept when peek could not take them");
     fail = true;
     await assert.rejects(go(), /answered 500/);
     fail = false;
-    assert.equal(await go(), 5, "handed over again");
+    assert.equal(await go(), 6, "handed over again");
     assert.equal(await go(), 0);
   } finally { globalThis.fetch = real; }
   assert.equal(MOVES.m.size, 0);
@@ -234,6 +238,7 @@ test("a change made on the phone reaches the budget, and one taken back does not
   assert.match(said[1], /No changes/);
   v = await open();
   assert.deepEqual([...v.list].map((x) => [x.name, x.cents, x.done]), [["Quill soap", 450, true]]);
+  assert.deepEqual([...v.prices[soap.id]].map((x) => [x.store, x.cents, x.typed]), [[seen.store, 415, true]]);
   assert.match(run("list"), /\[x\] Quill soap/);
   const now = (x) => month(v).find((y) => y.date === x.date && y.name === x.name && y.cents === x.cents).category;
   assert.deepEqual([now(a), now(b)], [to(a).category, b.category]);

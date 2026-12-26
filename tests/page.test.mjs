@@ -267,8 +267,30 @@ test("an item's stores are lowest per ounce first, or lowest price when a size i
   assert.match(show(offer("Small", 449, 18), offer("Big", 699, 38)), /Lowest: Big, \$0\.18 per fl ozBigLowestseen Dec 19\$6\.99\$0\.18 per fl ozUseSmallseen/);
   assert.match(show(offer("Big", 699, 38), offer("Small", 449, null)), /Lowest: Small, \$4\.49Small/, "no size, so no price per ounce to compare");
   assert.match(show(offer("Big", 699, 38), offer("Small", 449, 1, "lb")), /Lowest: Small, \$4\.49Small/, "different units");
-  assert.match(show(offer("Bulk", 199, 100)), /^Soap×Bulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUse$/);
-  assert.equal(show(), "Soap×");
+  assert.match(show(offer("Bulk", 199, 100)), /^Soap×Bulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUseStorePriceSize, optionalAdd price$/);
+  assert.equal(show(), "Soap×Add a store's priceStorePriceSize, optionalAdd price");
+});
+
+test("a price typed at a store is compared at once, takes the place of an unconfirmed one there, and comes off again", async () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const o = (store, cents, size, x = {}) => ({ store, title: "", cents, size, unit: "fl oz", url: "", note: "", on: "2026-12-19", ...x });
+  const item = { id: "a", name: "Soap", cents: null, done: false, at: 1 };
+  run("keepFocus = () => () => {}; globalThis.sent = []; globalThis.crypto = { randomUUID: () => `id-${Math.random()}` }; globalThis.budgetPeekHosted = () => {}; globalThis.budgetPeekSend = { send: async (x) => { if (globalThis.fail) throw new Error('There is no connection. Nothing was changed.'); sent.push(x); } }; S.view = v; shopping(v.budget)", { budget: { spending: null }, list: [item], prices: { a: [o("Near", 600, 12), o("Far", 500, 12, { unconfirmed: true })] } });
+  const first = () => see("list").textContent;
+  assert.match(first(), /Lowest: Near, \$0\.50/, "an unconfirmed one is never the lowest");
+  assert.deepEqual([...run("[sized('12 FL OZ', ''), sized('12', 'fl oz'), sized('', 'oz'), sized('12', ''), sized('big', 'oz'), sized('0 oz', '')]")].map((x) => x && [x.size, x.unit]), [[12, "fl oz"], [12, "fl oz"], [null, ""], null, null, null]);
+  await run("tell(listed()[0], { store: 'far', cents: 480, size: 12, unit: 'fl oz' }, 'ok')");
+  assert.match(first(), /Lowest: far, \$0\.40 per fl oz/);
+  assert.doesNotMatch(first(), /not confirmed/);
+  await run("tell(listed()[0], { store: 'Far', cents: 720, size: 12, unit: 'fl oz' }, 'ok')");
+  assert.match(first(), /Lowest: Near, \$0\.50 per fl oz.*Far.*\$7\.20/, "the newest one from a store counts");
+  assert.doesNotMatch(first(), /\$4\.80/);
+  await run("globalThis.fail = true; tell(listed()[0], { store: 'Far', cents: null }, 'ok')");
+  assert.match(first(), /\$7\.20/, "one that was not sent is taken back");
+  assert.match(see("list-said").textContent, /no connection/);
+  await run("globalThis.fail = false; tell(listed()[0], { store: 'Far', cents: null }, 'ok')");
+  assert.doesNotMatch(first(), /\$7\.20/);
+  assert.equal(run("sent").length, 3);
 });
 
 test("a set shows what it saves while all its items are to buy, and counts once in the total", async () => {
@@ -313,6 +335,10 @@ test("the cheapest trip counts the gas for the whole loop, and one more stop onl
   assert.match(show(3, p, [{ items: ["a", "b"], offers: [o("Near", 600)] }]), /^Cheapest trip: Near\$6\.20 with/, "a set is one price for both");
   assert.match(show(3, { a: p.a }), /Not counted, with no confirmed price at a store nearby: Rice\./);
   assert.equal(show(3, { a: [o("Elsewhere", 100)] }), "", "no store nearby has a price");
+  // A price typed at the store counts for the trip at once.
+  run("S.typed = [{ at: 1, price: { item: 'a', store: 'Near', cents: 100, size: null, unit: '', on: '2026-12-20' } }]");
+  assert.match(show(3, { a: [o("Far", 440)], b: [o("Near", 300)] }), /^Cheapest trip: Near\$4\.20 with/);
+  run("S.typed = []");
   // The week pays for the gas too.
   const week = (left) => { run("S.view = v; shopping(v.budget)", { budget: { week: { left_cents: left }, spending: { through: "2026-12-20", periods: [{ from: "2026-12-18", to: "2026-12-24", everyday_cents: 4000 }] } }, list, prices: p, sets: [], trip: trip(3) }); return see("trip").textContent; };
   assert.match(week(10000), /^Cheapest trip: Far\$7\.90 with \$0\.60 of gas\. It would leave \$52 this week\./);

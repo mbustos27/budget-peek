@@ -56,7 +56,7 @@ function cheapest(ids, deals) {
 function trips(t, open, rumors) {
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const gone = shut(), near = (o) => !o.ships && lasts(o) && t.places.some((p) => !gone.includes(branch(p)) && same(p.store, o.store));
-  const single = open.flatMap((x) => ((S.view.prices || {})[x.id] || []).map((o) => ({ ids: [x.id], o })));
+  const single = open.flatMap((x) => known(x).map((o) => ({ ids: [x.id], o })));
   const sets = (S.view.sets || []).filter((s) => s.items.every((id) => open.some((x) => x.id === id))).flatMap((s) => s.offers.map((o) => ({ ids: s.items, o })));
   const all = [...single, ...sets].filter((d) => near(d.o)), sure = all.filter((d) => !d.o.unconfirmed);
   // Both kinds of trip buy the same things, or their totals could not be compared.

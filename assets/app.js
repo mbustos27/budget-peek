@@ -117,7 +117,7 @@ function keepFocus() {
   const name = (e) => (e.querySelector(".cat-name") || e).textContent;
   const was = name(at), tag = at.tagName, all = () => [...box.querySelectorAll(tag)];
   const n = all().indexOf(at);
-  return () => { const e = all().find((x) => name(x) === was) || all()[n]; if (e) e.focus({ preventScroll: true }); };
+  return () => { const e = (was && all().find((x) => name(x) === was)) || all()[n]; if (e) e.focus({ preventScroll: true }); };
 }
 
 /** A page left open through an update has the old look. It loads itself again, but not while something is typed. */
@@ -125,7 +125,7 @@ function updated(v) {
   if (!v.build) return false;
   const old = S.build && S.build !== v.build;
   if (!old) S.build = v.build;
-  return !!old && !$("price").value && !$("find").value && !$("list-name").value && !$("settings").open;
+  return !!old && !$("price").value && !$("find").value && !$("list-name").value && !S.drafts.size && !$("settings").open;
 }
 
 function draw(v) {
@@ -159,7 +159,10 @@ function draw(v) {
   if (globalThis.budgetPeekSend) globalThis.budgetPeekSend.waiting().then((all) => {
     if (S.view !== v) return;
     const lists = all.filter((x) => x.items && !S.lists.some((l) => l.id === x.id));
-    if (lists.length) { S.lists.push(...lists); S.lists.sort((a, b) => a.at - b.at); relist(); }
+    const typed = all.filter((x) => x.price && !S.typed.some((t) => t.id === x.id));
+    S.lists = [...S.lists, ...lists].sort((a, b) => a.at - b.at);
+    S.typed = [...S.typed, ...typed].sort((a, b) => a.at - b.at);
+    if (lists.length || typed.length) relist();
     const split = all.filter((x) => x.split && !S.splits.some((c) => c.id === x.id));
     if (split.length) S.splits = [...S.splits, ...split].sort((a, b) => a.at - b.at);
     if ((joined(all.filter((x) => x.move)) || split.length) && !S.sorting) repaint();

@@ -20,7 +20,9 @@ function shopping(b) {
   $("list-count").textContent = open.length ? `${open.length} to buy` : all.length ? "All checked off" : "";
   // A price that is being typed stays put.
   const at = document.activeElement;
-  if (!(at && at.dataset && at.dataset.was !== undefined && at.value !== at.dataset.was)) rows.replaceChildren(...[...open, ...done].map((x) => row(x, can)));
+  const typing = at && at.dataset && at.dataset.was !== undefined && at.value !== at.dataset.was;
+  if (!typing) rows.replaceChildren(...[...open, ...done].map((x) => row(x, can)));
+  $("stores").replaceChildren(...stores().map((x) => el("option", { value: x })));
   const sets = packs(open, can);
   $("list-sets").hidden = !sets.length;
   capped($("list-sets"), sets, 1, "");
@@ -44,28 +46,98 @@ const each = (o) => `${(per(o) < 10 ? tiniest : F2).format(per(o) / 100)} per ${
 
 /** A price that still counts today. A sale is over after its last day. */
 const lasts = (o) => !o.until || o.until >= today();
-const about = (o) => [o.title, o.note, o.ships ? "shipping only" : "", o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
+const about = (o) => [o.title, o.note, o.ships ? "shipping only" : "", o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", o.typed && o.size ? `${o.size} ${o.unit}` : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
+
+const alikeStore = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/** An item's prices with the ones typed here, the way prices.rs keeps them: the newest one from each store. */
+function known(x) {
+  let all = (S.view.prices || {})[x.id] || [];
+  for (const { price: t } of S.typed) {
+    if (t.item !== x.id) continue;
+    all = all.filter((o) => !((o.typed || (t.cents && o.unconfirmed)) && alikeStore(o.store, t.store)));
+    if (t.cents) all = [...all, { store: t.store, title: "", note: "", url: "", cents: t.cents, size: t.size, unit: t.unit, on: t.on, typed: true }];
+  }
+  return all;
+}
 
 /** An item's prices, the best one first and the unconfirmed ones last. Sizes compare only in the same unit; without them the lowest price is the best. */
 function offers(x) {
-  const all = ((S.view.prices || {})[x.id] || []).filter(lasts), unit = (all.find((o) => o.size) || {}).unit, alike = !!unit && all.every((o) => o.size && o.unit === unit);
+  const all = known(x).filter(lasts), unit = (all.find((o) => o.size) || {}).unit, alike = !!unit && all.every((o) => o.size && o.unit === unit);
   return { alike, all: [...all].sort((a, b) => !!a.unconfirmed - !!b.unconfirmed || (alike ? per(a) - per(b) : 0) || a.cents - b.cents) };
 }
 
+/** "12 fl oz" to a size and its unit, a bare "12" in the unit the other prices have, or nothing. Null when it is neither. */
+function sized(text, unit) {
+  const m = /^(\d{1,5}(?:\.\d{1,3})?)\s*([a-z][a-z .]{0,15})?$/i.exec(text.trim());
+  if (!text.trim()) return { size: null, unit: "" };
+  const u = m && (m[2] || unit || "").trim().toLowerCase();
+  return m && Number(m[1]) > 0 && u ? { size: Number(m[1]), unit: u } : null;
+}
+
+/** Shows a store's price at once, then sends it. One that did not get through is taken back and said. */
+async function tell(x, t, text) {
+  const at = S.typed.reduce((n, y) => Math.max(n, y.at + 1), Date.now());
+  const it = { id: crypto.randomUUID(), at, price: { item: x.id, size: null, unit: "", on: today(), ...t } };
+  S.typed.push(it);
+  S.compare.add(x.id);
+  relist();
+  said(text);
+  try {
+    if (globalThis.budgetPeekSend) await globalThis.budgetPeekSend.send(it);
+    else await api("POST", "/api/price", { ...it.price, at });
+  } catch (e) {
+    S.typed = S.typed.filter((y) => y !== it);
+    relist();
+    said(e.message);
+  }
+}
+
+/** For a price on a shelf: the store, the price and, to compare packs, the size. */
+function shelf(x, all) {
+  const unit = (all.find((o) => o.size) || {}).unit || "";
+  const box = (label, more) => { const i = el("input", { autocomplete: "off", "data-was": "", ...more }); return [i, el("label", {}, label, i)]; };
+  const [store, a] = box("Store", { list: "stores", maxlength: "60" }), [cost, b] = box("Price", { inputmode: "decimal", placeholder: "$" }), [size, c] = box("Size, optional", { placeholder: `12 ${unit || "oz"}`, maxlength: "24" });
+  // What is typed here stays when the list is drawn again.
+  const typed = [store, cost, size];
+  (S.drafts.get(x.id) || []).forEach((v, i) => { typed[i].value = v; });
+  for (const i of typed) i.addEventListener("input", () => { if (typed.some((y) => y.value)) S.drafts.set(x.id, typed.map((y) => y.value)); else S.drafts.delete(x.id); });
+  const f = el("form", { class: "shelf" }, a, b, c, el("button", { class: "quiet", text: "Add price" }));
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = store.value.trim(), cents = price(cost.value), s = sized(size.value, unit);
+    if (!name) { said("Type the store's name."); return store.focus(); }
+    if (!cents) { said("Type a price under $100,000, such as 24.99."); return cost.focus(); }
+    if (!s) { said("Type a size with its unit, such as 12 oz."); return size.focus(); }
+    // The same store is written the same way each time, so a trip finds it.
+    const as = stores().find((y) => alikeStore(y, name)) || name;
+    S.drafts.delete(x.id);
+    store.value = cost.value = size.value = "";
+    tell(x, { store: as, cents, ...s }, `${as} has ${x.name} for ${exact(cents)}.`);
+  });
+  return f;
+}
+
+/** Every store the page knows. */
+const stores = () => [...new Set([...((S.view.trip || {}).places || []).map((p) => p.store), ...listed().flatMap((x) => known(x).map((o) => o.store))])].sort();
+
 /** The stores under an item, open until it is closed again. */
 function compare(x, can) {
-  const { alike, all } = offers(x);
-  if (!all.length || x.done) return null;
+  const { alike, all } = offers(x), add = can && !S.hide;
+  if ((!all.length && !add) || x.done) return null;
   const best = all[0], d = el("details", { class: "stores" });
-  d.append(el("summary", {}, el("span", { text: all.length > 1 && !best.unconfirmed ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
+  d.append(el("summary", {}, el("span", { text: !best ? "Add a store's price" : all.length > 1 && !best.unconfirmed ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
   d.append(el("ul", {}, ...all.map((o, i) => {
     const shop = /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: o.store }) : el("b", { text: o.store });
     const use = el("button", { type: "button", class: "quiet", "aria-label": `Use the price from ${o.store}`, text: "Use" });
     use.addEventListener("click", () => change([{ ...x, cents: o.cents }], `${x.name} counts as ${exact(o.cents)}.`));
+    const off = el("button", { type: "button", class: "quiet drop", "aria-label": `Take off the price from ${o.store}`, text: "Take off" });
+    off.addEventListener("click", () => tell(x, { store: o.store, cents: null }, `The price from ${o.store} is off.`));
     return el("li", {}, el("div", {}, shop, i || all.length < 2 || o.unconfirmed ? null : el("span", { class: "new", text: "Lowest" }),
-      el("span", { class: "tag", text: about(o) })),
-    el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), can && !S.hide && o.cents !== x.cents ? use : el("span"));
+      el("span", { class: "tag", text: about(o) }), o.typed && add ? off : null),
+    el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), add && o.cents !== x.cents ? use : el("span"));
   })));
+  if (add) d.append(shelf(x, all));
   d.open = S.compare.has(x.id);
   d.addEventListener("toggle", () => S.compare[d.open ? "add" : "delete"](x.id));
   return d;

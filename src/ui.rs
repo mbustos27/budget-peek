@@ -90,6 +90,11 @@ impl App {
             let c: Listed = serde_json::from_str(body).map_err(|_| "The window sent something this version cannot read.".to_string())?;
             return list::put(&self.dir, c.items, c.at);
         }
+        if path == "/api/price" {
+            let t: prices::Typed =
+                serde_json::from_str(body).map_err(|_| "The window sent something this version cannot read.".to_string())?;
+            return prices::put(&self.dir, t, chrono::Local::now().date_naive());
+        }
         if !sort::enabled(&self.dir) {
             return Err("Sorting from this window is off. `peek sorting on` turns it on.".into());
         }
@@ -121,7 +126,7 @@ impl App {
         match (r.method, path) {
             ("GET", "/") => return reply(200, "text/html; charset=utf-8", INDEX),
             ("GET", "/app.css") => return reply(200, "text/css; charset=utf-8", CSS),
-            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort" | "/api/split" | "/api/list") => {}
+            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort" | "/api/split" | "/api/list" | "/api/price") => {}
             ("GET" | "POST", _) => return reply(404, "text/plain; charset=utf-8", "Not found."),
             _ => return reply(405, "text/plain; charset=utf-8", "Method not allowed."),
         }
@@ -131,7 +136,7 @@ impl App {
                 json!({ "error": "Refused: API requests are answered only for this window's own page." }),
             );
         }
-        if path.ends_with("sort") || path == "/api/split" || path == "/api/list" {
+        if path.ends_with("sort") || ["/api/split", "/api/list", "/api/price"].contains(&path) {
             // A browser always sends Origin with a POST; without one the caller is not this window.
             if r.origin.is_none() {
                 return api(403, json!({ "error": "Refused: changes come only from this window's own page." }));
@@ -327,7 +332,7 @@ mod tests {
             404,
             "the numbers cannot be written"
         );
-        for path in ["/api/sort", "/api/unsort", "/api/split", "/api/list"] {
+        for path in ["/api/sort", "/api/unsort", "/api/split", "/api/list", "/api/price"] {
             assert_eq!(
                 a.route(&Req {
                     origin: None,
