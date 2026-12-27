@@ -67,8 +67,11 @@ function capped(list, rows, n, none) {
 
 const monthName = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "long" });
 
-/** Banks send names in capitals: "CORNER MARKET" reads better as "Corner Market". Short codes stay. */
-const calm = (name) => (name === name.toUpperCase() && name.length > 5 ? name.toLowerCase().replace(/(^|[\s\-&/.])\p{L}/gu, (c) => c.toUpperCase()) : name);
+/** Banks send names in capitals: "CORNER MARKET" reads better as "Corner Market". Short codes stay. A transfer is named by who it went to, and a state left at the end after a plus sign goes. */
+const calm = (name) => {
+  const s = name.replace(/\s*\+\s*[A-Z]{2}$/, "") || name, plain = s === s.toUpperCase() && s.length > 5 ? s.toLowerCase().replace(/(^|[\s\-&/.])\p{L}/gu, (c) => c.toUpperCase()) : s;
+  return plain.replace(/^Zelle payment (to|from) (?=\S)/i, (_, way) => `Zelle ${way.toLowerCase()} `);
+};
 
 function status(text, bad) {
   // `command` in a message is shown as code.

@@ -145,6 +145,13 @@ test("the week's bar has a line at the last loaded day, except on the week's las
   assert.deepEqual(at("2026-12-20"), [true, "Purchases through Dec 20."]);
 });
 
+test("a name from the bank reads like a name", () => {
+  const { run } = page();
+  const calm = (n) => run("calm(v)", n);
+  assert.deepEqual(["CORNER MARKET", "ZELLE PAYMENT TO SAM LEE", "Zelle payment from Sam Lee", "CORNER SHOP + CA", "Zelle payment to", "AMC", "Film Club+", "A + B Books"].map(calm),
+    ["Corner Market", "Zelle to Sam Lee", "Zelle from Sam Lee", "Corner Shop", "Zelle payment to", "AMC", "Film Club+", "A + B Books"]);
+});
+
 test("a year of months opens to categories, and says which month is not loaded", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });

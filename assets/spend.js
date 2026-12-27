@@ -327,7 +327,7 @@ function dayChart(p, s) {
     const q = find.value.trim().toLowerCase();
     if (!q) return latest(true);
     S.at = { place, q: find.value };
-    const months = [s.periods[3], s.periods[2]], hits = months.flatMap((m) => m.purchases).filter((x) => `${calm(x.name)}\n${x.category}`.toLowerCase().includes(q));
+    const months = [s.periods[3], s.periods[2]], hits = months.flatMap((m) => m.purchases).filter((x) => `${calm(x.name)}\n${x.name}\n${x.category}`.toLowerCase().includes(q));
     // Two parts of one purchase are one purchase.
     const n = hits.filter((x) => !x.cut || !hits.some((y) => y.of === x.of && !y.cut && y.date === x.date && y.name === x.name)).length;
     at = -1;
