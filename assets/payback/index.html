@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>payback</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23bc1e47'/%3E%3Cpath d='M7 16l7.5-7.5v5H25v5H14.5v5z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="top-row">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><h1 class="name">payback</h1></div>
+    <div class="prefs">
+      <div class="choices">
+        <label>Theme <select id="pref-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label>Text <select id="pref-size"><option value="normal">Normal</option><option value="large">Large</option><option value="xlarge">Extra large</option></select></label>
+      </div>
+      <button type="button" id="hide" class="quiet">Hide amounts</button>
+      <button type="button" id="close" class="quiet">Close</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div class="status" id="bar"><span id="status" role="status">Reading the ledger…</span><button type="button" id="same" hidden></button><button type="button" id="undo" class="quiet" hidden>Undo</button></div>
+  <div id="out" hidden>
+    <section class="card wide sum" aria-label="Totals">
+      <div><h2>Owed to you</h2><p id="open" class="figure"></p><p id="open-sub" class="muted"></p></div>
+      <div><h2>Paid back</h2><p id="back" class="big"></p><p id="back-sub" class="muted"></p></div>
+    </section>
+
+    <section id="sort" class="card" aria-labelledby="sort-h">
+      <h2 id="sort-h"></h2>
+      <ul id="sort-list" class="list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="add-h">
+      <h2 id="add-h">Someone owes you</h2>
+      <div id="pick" hidden>
+        <button type="button" id="pick-open" class="quiet" aria-expanded="false" aria-controls="pick-box">Pick a purchase</button>
+        <div id="pick-box" hidden>
+          <label class="find">Find <input id="pick-find" autocomplete="off" placeholder="Store name or amount"></label>
+          <ul id="pick-list" class="list"></ul>
+        </div>
+      </div>
+      <form id="add" class="fields" novalidate>
+        <div class="pair">
+          <label>Who <input name="who" list="people" autocomplete="off" maxlength="60"></label>
+          <label>Amount <input name="amount" inputmode="decimal" autocomplete="off" placeholder="$0"></label>
+        </div>
+        <div id="share" class="acts" role="group" aria-label="How much of it" hidden></div>
+        <label>For what <input name="what" autocomplete="off" maxlength="80"></label>
+        <label>Day you paid <input name="date" type="date"></label>
+        <datalist id="people"></datalist>
+        <p id="add-wrong" class="wrong" role="alert"></p>
+        <div><button type="submit">Add</button></div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="owed-h">
+      <h2 id="owed-h">Still open</h2>
+      <ul id="owed-list" class="list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="past-h">
+      <h2 id="past-h">Sorted payments</h2>
+      <ul id="past-list" class="list"></ul>
+    </section>
+  </div>
+</main>
+<footer class="foot small"><p id="foot"></p><p>payback <span id="version"></span></p></footer>
+</body>
+</html>

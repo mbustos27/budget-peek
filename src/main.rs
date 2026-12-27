@@ -7,6 +7,7 @@ mod list;
 mod model;
 mod months;
 mod moves;
+mod payback;
 mod prices;
 mod push;
 mod seal;
@@ -143,7 +144,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Print the bills due in the next 7 days, without amounts, for a launcher to show.
+    /// Print the bills due in the next 7 days and how many payments wait to be sorted, without amounts, for a launcher to show.
     Today {
         #[arg(long)]
         json: bool,
@@ -183,6 +184,9 @@ enum Cmd {
         #[arg(value_parser = parse_money)]
         amount: i64,
     },
+    /// Who owes you, who paid you back, and which payments still need sorting. Has its own page: peek payback ui.
+    #[command(subcommand)]
+    Payback(payback::Cmd),
     /// Print the shopping list, or change it.
     List {
         #[command(subcommand)]
@@ -1283,6 +1287,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
     let _held = if reads { None } else { Some(store::lock(&dir)?) };
     match cmd {
         Cmd::Ui { port, no_open } => return ui::serve(port, !no_open),
+        Cmd::Payback(_) => return Err("payback runs before this".into()),
         Cmd::Autostart { when } => println!("{}", autostart::set(when == Switch::On)?),
         Cmd::Path => println!("{}", store::file(&dir).display()),
         Cmd::Show { json } => {
@@ -1300,16 +1305,21 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let b = store::load(&dir)?.ok_or(none)?;
             let upcoming = model::view(&b, today).upcoming;
             let bills = due_soon(&upcoming, today);
+            // A damaged payback file must not hide the bills.
+            let waiting = payback::waiting().unwrap_or_else(|e| Some(format!("Payback: {e}")));
             if json {
                 let rows: Vec<_> = bills
                     .iter()
                     .map(|d| serde_json::json!({ "text": format!("Bill: {}", d.line), "due": d.date }))
+                    .chain(waiting.map(|w| serde_json::json!({ "text": w })))
                     .collect();
                 println!("{}", serde_json::Value::from(rows));
-            } else if bills.is_empty() {
-                println!("No bill is due in the next 7 days.");
             } else {
+                if bills.is_empty() {
+                    println!("No bill is due in the next 7 days.");
+                }
                 bills.iter().for_each(|d| println!("{}  {}", d.date, d.line));
+                waiting.iter().for_each(|w| println!("{w}"));
             }
         }
         Cmd::Init => {
@@ -1442,7 +1452,18 @@ fn run(cmd: Cmd) -> Result<(), String> {
 }
 
 fn main() {
-    if let Err(e) = run(Cli::parse().cmd) {
+    let cmd = match Cli::parse().cmd {
+        // Its own files, lock and exit codes.
+        Cmd::Payback(cmd) => match payback::run(cmd) {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1)
+            }
+        },
+        cmd => cmd,
+    };
+    if let Err(e) = run(cmd) {
         eprintln!("{e}");
         std::process::exit(1);
     }

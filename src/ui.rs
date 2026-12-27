@@ -128,7 +128,8 @@ impl App {
         match (r.method, path) {
             ("GET", "/") => return reply(200, "text/html; charset=utf-8", INDEX),
             ("GET", "/app.css") => return reply(200, "text/css; charset=utf-8", CSS),
-            ("GET", "/api/budget") | ("POST", "/api/close" | "/api/sort" | "/api/unsort" | "/api/split" | "/api/list" | "/api/price") => {}
+            ("GET", "/api/budget")
+            | ("POST", "/api/payback" | "/api/close" | "/api/sort" | "/api/unsort" | "/api/split" | "/api/list" | "/api/price") => {}
             ("GET" | "POST", _) => return reply(404, "text/plain; charset=utf-8", "Not found."),
             _ => return reply(405, "text/plain; charset=utf-8", "Method not allowed."),
         }
@@ -146,6 +147,12 @@ impl App {
             return match self.sort(path, r.body) {
                 Ok(()) => api(200, json!({ "done": true })),
                 Err(e) => api(400, json!({ "error": e })),
+            };
+        }
+        if path == "/api/payback" {
+            return match open_payback() {
+                Ok(url) => api(200, json!({ "url": url })),
+                Err(e) => api(500, json!({ "error": e })),
             };
         }
         if path == "/api/close" {
@@ -190,6 +197,23 @@ impl App {
             Err(e) => api(500, json!({ "error": e })),
         }
     }
+}
+
+/// Starts the "Who owes you" page in this process unless one is running already.
+fn open_payback() -> Result<String, String> {
+    use crate::payback::ui::{serve, PORT};
+    let answers = || std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], PORT).into(), std::time::Duration::from_millis(200)).is_ok();
+    let url = format!("http://127.0.0.1:{PORT}/");
+    if !answers() {
+        std::thread::spawn(|| serve(PORT, false).unwrap_or_else(|e| eprintln!("{e}")));
+        if !(0..60).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            answers()
+        }) {
+            return Err(format!("{url} did not start."));
+        }
+    }
+    Ok(url)
 }
 
 fn headers() -> Vec<tiny_http::Header> {

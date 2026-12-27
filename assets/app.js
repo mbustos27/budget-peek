@@ -361,6 +361,13 @@ document.addEventListener("DOMContentLoaded", () => {
   hide(kept("hide") === "1");
   swipes();
   if (window.budgetPeekHosted) return window.budgetPeekHosted({ $, draw, status, forget: () => { S.shown = ""; S.view = null; } });
+  $("open-payback").hidden = false;
+  $("open-payback").addEventListener("click", async () => {
+    try {
+      const { url } = await api("POST", "/api/payback");
+      location.href = url + "?back=" + location.port;
+    } catch (e) { status(e.message, true); }
+  });
   $("close").addEventListener("click", async () => {
     try { await api("POST", "/api/close"); } catch (e) { return status(e.message, true); }
     S.closed = true;

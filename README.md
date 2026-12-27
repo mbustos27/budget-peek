@@ -74,7 +74,8 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek ui` | open the page |
 | `peek autostart on` | start it when you sign in; `off` undoes it |
 | `peek show` | the same numbers as text |
-| `peek today` | the bills due in the next 7 days, without amounts; `--json` for a launcher |
+| `peek payback ui` | who owes you, who paid you back, and payments to sort, on a page of their own; `peek help payback` lists the rest, and [payments come from your emails](docs/PAYBACK-SCAN.md) |
+| `peek today` | the bills due in the next 7 days and the payments to sort, without amounts; `--json` for a launcher |
 | `peek spend import FILE FILE ...` | load bank files |
 | `peek spend paid FILE --through DATE` | add up the pay of earlier months, to stand beside their spending |
 | `peek spend months FILE ... --through DATE` | add up earlier months for "Month by month", without keeping their purchases |
