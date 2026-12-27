@@ -119,6 +119,11 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Print the bills due in the next 7 days, without amounts, for a launcher to show.
+    Today {
+        #[arg(long)]
+        json: bool,
+    },
     /// Write a made-up sample budget, if there is no budget yet.
     Init,
     /// Add, change or remove a monthly line.
@@ -1129,6 +1134,12 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
     Ok(said)
 }
 
+/// The next three bills within a week.
+fn due_soon(upcoming: &[model::Due], today: NaiveDate) -> Vec<&model::Due> {
+    let soon = |d: &&model::Due| (0..=7).contains(&(d.date - today).num_days());
+    upcoming.iter().filter(soon).take(3).collect()
+}
+
 fn run(cmd: Cmd) -> Result<(), String> {
     let dir = store::data_dir();
     let today = chrono::Local::now().date_naive();
@@ -1146,6 +1157,22 @@ fn run(cmd: Cmd) -> Result<(), String> {
                 );
             } else {
                 print!("{}{}", render(&b, today), render_spending(&page(&dir, &b, today)?));
+            }
+        }
+        Cmd::Today { json } => {
+            let b = store::load(&dir)?.ok_or(none)?;
+            let upcoming = model::view(&b, today).upcoming;
+            let bills = due_soon(&upcoming, today);
+            if json {
+                let rows: Vec<_> = bills
+                    .iter()
+                    .map(|d| serde_json::json!({ "text": format!("Bill: {}", d.line), "due": d.date }))
+                    .collect();
+                println!("{}", serde_json::Value::from(rows));
+            } else if bills.is_empty() {
+                println!("No bill is due in the next 7 days.");
+            } else {
+                bills.iter().for_each(|d| println!("{}  {}", d.date, d.line));
             }
         }
         Cmd::Init => {
@@ -1341,6 +1368,31 @@ mod tests {
         assert_eq!(last(&b), [("2026-12-24".into(), 80_001), ("2027-01-01".into(), 80_000)]);
         go(&mut b, "pay add 2026-12-24 990 790.25").unwrap();
         assert_eq!(last(&b), [("2026-12-24".into(), 99_000), ("2027-01-01".into(), 79_025)]);
+    }
+
+    #[test]
+    fn today_names_the_next_three_bills_of_the_week() {
+        let mut b = Budget::default();
+        for (id, due) in [
+            ("late", "2027-01-08"),
+            ("d", "2027-01-05"),
+            ("c", "2027-01-04"),
+            ("b", "2027-01-03"),
+            ("a", "2026-12-31"),
+        ] {
+            go(&mut b, &format!("line set {id} --amount 10 --due {due}")).unwrap();
+        }
+        let names = |day: &str| {
+            let day = day.parse().unwrap();
+            let v = model::view(&b, day);
+            due_soon(&v.upcoming, day)
+                .iter()
+                .map(|d| d.date.to_string()[8..].to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("2026-12-31"), ["31", "03", "04"], "today counts, and three is the most");
+        assert_eq!(names("2027-01-05"), ["05", "08"]);
+        assert!(names("2027-01-10").is_empty());
     }
 
     #[test]
