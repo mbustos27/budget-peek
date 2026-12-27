@@ -137,7 +137,7 @@ fn page() -> String {
     let icon = format!("data:image/png;base64,{}", STANDARD.encode(ICON_180));
     include_str!("../assets/index.html")
         .replace(
-            "<title>budget-peek</title>",
+            "<title>Budget</title>",
             &format!("<title>Budget</title>\n{INSTALL}<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"{icon}\">"),
         )
         .replace(
