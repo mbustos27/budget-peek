@@ -275,8 +275,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 @media (max-width: 34rem) { .periods button { font-size: .8125rem; padding: .25rem 0; } }
 .periods button[aria-pressed="true"] { background: var(--thumb); font-weight: 600; box-shadow: 0 0 0 1px var(--edge); }
 .weeks-box { container-type: inline-size; margin: .25rem 0 1rem; border: 0; border-bottom: 1px solid var(--border); }
-.months-box { container-type: inline-size; margin: 0 0 1rem; border: 0; border-bottom: 1px solid var(--border); }
-.weeks-box:not([hidden]) + .months-box { margin-top: -1rem; }
+.months-box { container-type: inline-size; }
 .months, .months ul { list-style: none; margin: 0; padding: 0; }
 .months summary { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr) 4rem 1.25rem; gap: .5rem; align-items: center; min-height: 2.75rem; padding: 0; font-weight: 400; }
 .months summary > i { position: relative; }

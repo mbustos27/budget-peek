@@ -164,12 +164,6 @@
         <div id="weeks" class="weeks" role="group" aria-labelledby="weeks-h"></div>
         <p id="weeks-plan" class="muted small" hidden></p>
       </details>
-      <details id="months-box" class="fold months-box" hidden>
-        <summary id="months-h"><span>Month by month</span></summary>
-        <p id="months-usual" class="muted small"></p>
-        <p id="months-pay" class="small" hidden></p>
-        <ul id="months" class="months"></ul>
-      </details>
       <div class="spend-cols">
         <div>
           <h3 id="spend-when" tabindex="-1"></h3>
@@ -188,9 +182,9 @@
           <details id="tosort-box" class="fold" hidden><summary id="tosort-h"></summary><ul id="tosort" class="rows"></ul></details>
           <div class="card-top day-top"><h3 id="day-pick" class="day-pick" tabindex="-1"></h3><button type="button" id="find-open" class="quiet">Find</button></div>
           <label id="find-box" class="find" hidden>Find a purchase<input id="find" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+          <p id="day-hint" class="muted small"></p>
           <ul id="day-list" class="rows"></ul>
           <p id="sorted" class="small" role="status"></p>
-          <p id="day-hint" class="muted small"></p>
         </div>
         <div>
           <h3 id="cats-h">By category</h3>
@@ -198,6 +192,12 @@
           <ul id="cats" class="cats"></ul>
         </div>
       </div>
+      <details id="months-box" class="fold months-box" hidden>
+        <summary id="months-h"><span>Month by month</span></summary>
+        <p id="months-usual" class="muted small"></p>
+        <p id="months-pay" class="small" hidden></p>
+        <ul id="months" class="months"></ul>
+      </details>
       <details id="plan-box" class="fold" hidden>
         <summary id="month-h"><span>The plan for a month</span></summary>
         <p id="month-sub" class="muted"></p>
@@ -235,6 +235,6 @@
   <div id="more" class="more-settings"></div>
   <button type="button" id="close" class="quiet">Close the budget</button>
 </dialog>
-<footer class="foot small"><p id="foot">This page only shows the numbers. The <code>peek</code> command changes them, and the page follows within 20 seconds.</p><p>budget-peek <span id="version"></span></p></footer>
+<footer class="foot small"><p id="foot">The <code>peek</code> command changes the budget, and this page follows within 20 seconds.</p><p>budget-peek <span id="version"></span></p></footer>
 </body>
 </html>
