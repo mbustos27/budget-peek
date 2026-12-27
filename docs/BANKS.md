@@ -37,6 +37,12 @@ positive and refunds are negative.
 [their site](https://beta-bridge.simplefin.org) for the current price. This project is not affiliated with SimpleFIN
 and gets nothing from it.
 
+The connection is read-only. You sign in to your bank on SimpleFIN's side, and `peek` never sees that sign-in. Everything else works without it.
+
+You need a SimpleFIN account, [Node.js](https://nodejs.org) 18 or later, and `simplefin.mjs` from this project's `tools` folder.
+The script looks for `peek` in the folder above its own, then in `target/release`; set `PEEK` to the program's path for anywhere
+else. It was last tried with SimpleFIN's demo account in December 2026.
+
 1. Make an account there, connect your banks, and create a setup token.
 2. `node tools/simplefin.mjs setup` asks for the token. It works once.
 3. Open `simplefin.json` in the data folder and set what you need:

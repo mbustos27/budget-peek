@@ -2,7 +2,7 @@
 //   node tools/simplefin.mjs setup      asks for a SimpleFIN setup token once, and lists your accounts
 //   node tools/simplefin.mjs            loads last month and this month into peek
 // The settings, with your private SimpleFIN address, are in simplefin.json in the data folder (`peek path`).
-// PEEK is the program to run, if it is not target/release/peek.
+// It runs the peek beside this script's folder, or else target/release/peek. PEEK names another one.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -88,7 +88,12 @@ export function join2(before, latest) {
 
 const home = () => process.env.BUDGET_PEEK_HOME || join(homedir(), ".budget-peek");
 const file = () => join(home(), "simplefin.json");
-const program = () => process.env.PEEK || join(dirname(fileURLToPath(import.meta.url)), "..", "target", "release", process.platform === "win32" ? "peek.exe" : "peek");
+const program = () => {
+  if (process.env.PEEK) return process.env.PEEK;
+  const up = join(dirname(fileURLToPath(import.meta.url)), ".."), name = process.platform === "win32" ? "peek.exe" : "peek";
+  const beside = join(up, name);
+  return existsSync(beside) ? beside : join(up, "target", "release", name);
+};
 const peek = (...args) => process.stdout.write(execFileSync(program(), args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
 
 async function setup() {
@@ -140,5 +145,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (what === "setup") await setup();
     else if (!what) await load();
     else throw new Error("Use `node tools/simplefin.mjs setup`, or no word to load.");
-  } catch (e) { console.error(e.status ? "peek stopped, so the rest was not loaded." : e.message); process.exit(1); }
+  } catch (e) { console.error(e.status ? "peek stopped, so the rest was not loaded." : e.message); process.exitCode = 1; }
 }
