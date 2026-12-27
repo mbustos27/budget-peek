@@ -93,6 +93,21 @@ test("the running week has a line at an even share of what it started with", () 
   assert.equal(show(70000, { ...p, from: "2026-12-11", to: "2026-12-17" }), "", "an older week");
 });
 
+test("a month that is over stands against the average month when the one before it is not loaded", () => {
+  const { run, see } = page("2026-12-20T09:00:00"), cat = (name, cents) => ({ name, cents, merchants: [] });
+  const month = (label, from, to, cats, before = null) => ({ label, from, to, cents: 0, covered_cents: 0, everyday_cents: cats.reduce((n, c) => n + c.cents, 0), days: [0], categories: cats, before, purchases: [{ date: from, name: "A", cents: 1, category: "Fuel" }] });
+  const last = month("Last month", "2026-11-01", "2026-11-30", [cat("Fuel", 30000), cat("Pets", 1000)]), now = month("This month", "2026-12-01", "2026-12-31", [cat("Fuel", 100)]);
+  const show = (p, older) => { run("S.usual = null; byMonth(v[1]); period(v[0], v[1])", [p, { through: "2026-12-20", weeks: [], periods: [null, null, now, last].filter(Boolean), older }]); return [see("spend-diff").textContent, see("cats-than").textContent, see("cats").textContent]; };
+  const old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] }), two = [old("2026-08-01", 10000), old("2026-09-01", 20000)];
+  const [diff, than, cats] = show(last, two);
+  assert.equal(diff, "$106.67 more than an average month");
+  assert.equal(than, "Compared with an average month, over 3 full months.");
+  assert.match(cats, /Fuel \$100 more.*Pets \$7 more/);
+  assert.deepEqual(show(now, two).slice(0, 2), ["", ""], "a month still running is not compared with a whole one");
+  assert.deepEqual(show(last, []).slice(0, 2), ["", ""], "two months are no average");
+  assert.match(show({ ...last, before: { from: "2026-10-01", to: "2026-10-31", everyday_cents: 1000, categories: { Fuel: 1000 } } }, two)[0], /^\$300 more than Oct 1/, "the month before comes first when it is loaded");
+});
+
 test("the Who owes you page gets the look and the hidden amounts of this one", () => {
   const { run } = page(), at = () => run("(() => { globalThis.location = { port: '8793' }; globalThis.URLSearchParams = v; return paybackAt('http://127.0.0.1:8795/'); })()", URLSearchParams);
   assert.equal(at(), "http://127.0.0.1:8795/?back=8793&theme=system&size=normal&hide=");

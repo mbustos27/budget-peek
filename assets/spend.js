@@ -64,6 +64,7 @@ function byMonth(s) {
   const near = [find("Last month"), find("This month")].filter((p) => p && p.purchases?.length).map((p) => ({ from: p.from, everyday_cents: p.everyday_cents, categories: top(p), part: s.through < p.to }));
   const all = [...(s.older || []), ...near].reverse(), full = all.filter((m) => !m.part);
   $("months-box").hidden = all.length < 3;
+  S.usual = null;
   if (all.length < 3) return;
   const paid = s.paid || {}, some = all.some((m) => paid[m.from] !== undefined), most = Math.max(1, ...all.map((m) => Math.max(m.everyday_cents, paid[m.from] || 0))), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const usual = full.reduce((n, m) => n + m.everyday_cents, 0) / full.length;
@@ -75,6 +76,7 @@ function byMonth(s) {
   // What an average month goes to, from the months that are over.
   const sums = new Map();
   for (const [c, cents] of full.flatMap((m) => m.categories)) sums.set(c, (sums.get(c) || 0) + cents / full.length);
+  S.usual = { everyday_cents: usual, categories: Object.fromEntries(sums), months: full.length };
   /** The category that moved a month the most, in the direction the month went. */
   const why = (m) => {
     const up = Math.sign(Math.round(m.everyday_cents / 100) - Math.round(usual / 100)), here = new Map(m.categories);
@@ -413,6 +415,7 @@ function merchantRow(m, taps) {
 
 /** "the same days last week", or the dates once a web copy is older than the week it shows. */
 function beforeName(p) {
+  if (!p.before) return "an average month";
   const live = today() <= p.to || p.label.startsWith("Last"), whole = p.label.startsWith("Last");
   if (!live || whole) return span(p.before);
   return `the same days last ${p.label.endsWith("week") ? "week" : "month"}`;
@@ -468,8 +471,9 @@ function period(p, s) {
     $("month-mark").style.setProperty("--at", nth / of);
     $("month-day").textContent = on ? `The line marks ${day(s.through)}, day ${nth} of ${of}.` : "";
   }
-  const b = p.before, d = b ? p.everyday_cents - b.everyday_cents : 0;
-  $("spend-diff").textContent = !b ? "" : d === 0 ? `The same as ${beforeName(p)}` : `${exact(Math.abs(d))} ${d > 0 ? "more" : "less"} than ${beforeName(p)}`;
+  // With no purchases from the month before, a month that is over stands against the average one.
+  const b = p.before || (p.label === "Last month" && s.through >= p.to && p.purchases.length ? S.usual : null), d = b ? p.everyday_cents - b.everyday_cents : 0;
+  $("spend-diff").textContent = !b ? "" : Math.abs(d) < 0.5 ? `The same as ${beforeName(p)}` : `${exact(Math.abs(d))} ${d > 0 ? "more" : "less"} than ${beforeName(p)}`;
   const late = s.through >= p.from ? "" : ` No purchases loaded after ${day(s.through)}.`;
   $("spend-sub").textContent = `Everyday spending.${p.covered_cents ? ` Bills were another ${exact(p.covered_cents)}.` : ""}${late}`;
   // A new week starts empty, so the one before it is a tap away.
@@ -480,7 +484,7 @@ function period(p, s) {
     $("spend-last").onclick = () => { S.step(-1); $("spend-when").focus({ preventScroll: true }); };
   }
   dayChart(p, s);
-  $("cats-than").textContent = b ? `Compared with ${beforeName(p)}.` : "";
+  $("cats-than").textContent = b ? `Compared with ${beforeName(p)}${p.before ? "" : `, over ${b.months} full months`}.` : "";
   const top = Math.max(1, ...p.categories.map((c) => c.cents));
   const change = (c) => {
     if (c.covered) return "bill";
