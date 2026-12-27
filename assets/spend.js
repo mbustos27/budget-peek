@@ -83,9 +83,9 @@ function byMonth(s) {
     const [c, n] = [...sums].map(([c, x]) => [c, up * ((here.get(c) || 0) - x)]).sort((a, b) => b[1] - a[1])[0] || [];
     return m.part || !up || !(n >= 100) ? "" : ` Largest difference: ${c}, ${dollars(n)} ${up > 0 ? "above" : "below"}.`;
   };
-  const row = (id, title, cents, pay, note, cats, part) => {
-    const d = el("details", { id }, el("summary", { "aria-label": `${title}: ${dollars(cents)}${part ? " so far" : ""}${pay === undefined ? "" : `, ${dollars(pay)} pay`}` },
-      el("span", { text: title }), el("i", { "aria-hidden": "true" }, el("i", { class: part ? "part" : "", vars: { "--h": Math.max(0, cents) / most } }), pay === undefined ? null : el("i", { class: "paid", vars: { "--h": pay / most } })), el("b", { class: "num", text: dollars(cents) })),
+  const row = (id, title, cents, pay, note, cats, part, total) => {
+    const d = el("details", { id, class: total ? "total" : "" }, el("summary", { "aria-label": `${title}: ${dollars(cents)}${part ? " so far" : ""}${pay === undefined ? "" : `, ${dollars(pay)} pay`}` },
+      el("span", {}, title, total && part ? el("span", { class: "tag", text: " so far" }) : null), total ? null : el("i", { "aria-hidden": "true" }, el("i", { class: part ? "part" : "", vars: { "--h": Math.max(0, cents) / most } }), pay === undefined ? null : el("i", { class: "paid", vars: { "--h": pay / most } })), el("b", { class: "num", text: dollars(cents) })),
     el("p", { class: "muted", text: note }),
     pay === undefined ? null : el("p", { class: "paid" }, el("span", { text: "Pay" }), el("span", { class: "num", text: dollars(pay) })),
     capped(el("ul"), cats.filter((c) => c[1]).map(([c, x]) => el("li", {}, el("span", { text: c }), x < 0 ? el("span", { class: "tag", text: "money back" }) : null, el("span", { class: "num", text: dollars(Math.abs(x)) }))), 5, "No everyday purchases."));
@@ -103,6 +103,16 @@ function byMonth(s) {
   });
   const over = pay === undefined || pays.length === full.length ? "" : `, pay over ${pays.length}`;
   rows.unshift(row("month-average", "Average", usual, pay, `Over ${full.length} full months${over}.`, [...sums].filter((c) => Math.abs(c[1]) >= 50).sort((a, b) => b[1] - a[1])));
+  // The newest year with three months or more, up to the last day with purchases.
+  const year = [...new Set(all.map((m) => m.from.slice(0, 4)))].find((y) => all.filter((m) => m.from.startsWith(y)).length > 2), its = all.filter((m) => m.from.startsWith(year));
+  if (its.length) {
+    const cats = new Map(), got = its.map((m) => paid[m.from]).filter((x) => x !== undefined), last = its[0], first = its.at(-1);
+    for (const [c, cents] of its.flatMap((m) => m.categories)) cats.set(c, (cats.get(c) || 0) + cents);
+    const end = new Date(last.from + "T12:00:00"), holes = gap(last.from, first.from) + 1 - its.length;
+    end.setMonth(end.getMonth() + 1, 0);
+    const note = `${day(first.from)} to ${day(last.part ? s.through : end.toLocaleDateString("en-CA"))}.${holes ? ` ${holes} ${holes === 1 ? "month is" : "months are"} not loaded.` : ""}${got.length && got.length < its.length ? ` Pay is over ${got.length} months.` : ""}`;
+    rows.unshift(row("year-" + year, year, its.reduce((n, m) => n + m.everyday_cents, 0), got.length ? got.reduce((a, b) => a + b, 0) : undefined, note, [...cats].filter((c) => Math.abs(c[1]) >= 50).sort((a, b) => b[1] - a[1]), last.part, true));
+  }
   box.replaceChildren(...rows);
 }
 
