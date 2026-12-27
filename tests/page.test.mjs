@@ -38,6 +38,11 @@ test("a price typed in \"If I buy this\" is also tried on the week that starts n
   assert.deepEqual([say(0, 64000), say(null, 64000), say(500, 0)], ["", "", ""]);
 });
 
+test("the New Year look is on from Dec 26 through Jan 1", () => {
+  const { run, root } = page(), at = (d) => { run("scene(new Date(v))", d + "T12:00:00"); return root.dataset.party; };
+  assert.deepEqual(["2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01", "2027-01-02", "2026-11-28"].map(at), ["", "yes", "yes", "yes", "", ""]);
+});
+
 test("the sky follows the clock and the month", () => {
   const { run, root } = page();
   const at = (t) => { run("scene(new Date(v))", t); return root.dataset.time; };

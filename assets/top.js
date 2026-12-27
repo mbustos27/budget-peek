@@ -43,6 +43,8 @@ function scene(now = new Date()) {
   const south = new Date(y, 0, 1).getTimezoneOffset() < new Date(y, 6, 1).getTimezoneOffset();
   root.time = h < 5 || h >= 20 ? "night" : h < 10 ? "morning" : h < 17 ? "day" : "evening";
   root.season = ["winter", "spring", "summer", "autumn"][Math.floor(((now.getMonth() + 1 + (south ? 6 : 0)) % 12) / 3)];
+  // The week around New Year's Day has its own look, in either half of the world.
+  root.party = (now.getMonth() === 11 && now.getDate() > 25) || (now.getMonth() === 0 && now.getDate() === 1) ? "yes" : "";
 }
 
 /** The day after this week ends. */
