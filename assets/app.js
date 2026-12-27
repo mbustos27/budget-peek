@@ -328,6 +328,9 @@ async function refresh() {
   }
 }
 
+/** The "Who owes you" page, with the look this one has now. It is on another port, so it cannot read the settings kept here. */
+const paybackAt = (url) => `${url}?${new URLSearchParams({ back: location.port, theme: localStorage.getItem("budget-peek.theme") || "system", size: localStorage.getItem("budget-peek.size") || "normal", hide: S.hide ? "1" : "" })}`;
+
 /* ---------- prefs, same keys and choices as the other windows ---------- */
 
 function applyPrefs() {
@@ -365,7 +368,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("open-payback").addEventListener("click", async () => {
     try {
       const { url } = await api("POST", "/api/payback");
-      location.href = url + "?back=" + location.port;
+      location.href = paybackAt(url);
     } catch (e) { status(e.message, true); }
   });
   $("close").addEventListener("click", async () => {

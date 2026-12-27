@@ -321,4 +321,10 @@ document.addEventListener("DOMContentLoaded", () => {
   a.textContent = "\u2190 Back";
   a.className = "back";
   document.querySelector(".brand").prepend(a);
+  // The budget window sends its own look along. Its settings are the ones that count then, and it is the one to close.
+  const q = new URLSearchParams(location.search), root = document.documentElement.dataset;
+  if (!q.has("theme")) return;
+  for (const [key, id] of [["theme", "pref-theme"], ["size", "pref-size"]]) if ([...$(id).options].some((o) => o.value === q.get(key))) root[key] = q.get(key);
+  $("choices").hidden = $("close").hidden = true;
+  if (q.get("hide")) hide(true);
 });

@@ -93,6 +93,13 @@ test("the running week has a line at an even share of what it started with", () 
   assert.equal(show(70000, { ...p, from: "2026-12-11", to: "2026-12-17" }), "", "an older week");
 });
 
+test("the Who owes you page gets the look and the hidden amounts of this one", () => {
+  const { run } = page(), at = () => run("(() => { globalThis.location = { port: '8793' }; globalThis.URLSearchParams = v; return paybackAt('http://127.0.0.1:8795/'); })()", URLSearchParams);
+  assert.equal(at(), "http://127.0.0.1:8795/?back=8793&theme=system&size=normal&hide=");
+  run("localStorage.setItem('budget-peek.theme', 'dark'); localStorage.setItem('budget-peek.size', 'large'); S.hide = true");
+  assert.equal(at(), "http://127.0.0.1:8795/?back=8793&theme=dark&size=large&hide=1");
+});
+
 test("a year of months opens to categories, and says which month is not loaded", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });

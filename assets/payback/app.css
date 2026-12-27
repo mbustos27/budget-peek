@@ -1,11 +1,11 @@
 /* payback window. Same tokens, header and controls as budget-peek. System fonts only; nothing loaded from outside this server. */
 :root {
-  --bg: #fff6f3;
-  --surface: #fceae8;
-  --surface-2: #eddcda;
+  --bg: #fbeae8;
+  --surface: #fffafa;
+  --surface-2: #f5dfdf;
   --text: #2d0f16;
-  --muted: #633a41;
-  --border: #decdcb; --edge: #a8606e;
+  --muted: #6b4148;
+  --border: #ecd5d5; --edge: #a8606e;
   --accent: #bc1e47;
   --accent-ink: #ffffff;
   --accent-soft: #f7cfd4;
@@ -18,8 +18,8 @@
   --info: #1b5a9e;
   --info-soft: #e1ecf8;
   --focus: #2d0f16;
-  --shadow: 0 1px 2px rgba(20, 18, 14, .06), 0 2px 8px rgba(20, 18, 14, .05);
-  --radius: 1.5rem; --r-control: .875rem; --pad: 1.5rem;
+  --shadow: 0 1px 2px rgba(90, 20, 40, .06), 0 4px 12px rgba(90, 20, 40, .05); --card-line: transparent;
+  --radius: 1.25rem; --r-control: .75rem; --pad: 1.5rem;
   color-scheme: light;
 }
 
@@ -27,10 +27,10 @@
   :root:not([data-theme="light"]) {
     --bg: #170508;
     --surface: #2a1217;
-    --surface-2: #3f2a2e;
+    --surface-2: #3f2329;
     --text: #f8eff0;
     --muted: #d3bfc1;
-    --border: #4a3238; --edge: #b06a7a;
+    --border: #4a2e35; --edge: #b06a7a;
     --accent: #f96985;
     --accent-ink: #24060f;
     --accent-soft: #54202e;
@@ -43,7 +43,7 @@
     --info: #8fbcf2;
     --info-soft: #172739;
     --focus: #fff4ee;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    --shadow: none; --card-line: #4a2e35;
     color-scheme: dark;
   }
 }
@@ -51,10 +51,10 @@
 :root[data-theme="dark"] {
   --bg: #170508;
   --surface: #2a1217;
-  --surface-2: #3f2a2e;
+  --surface-2: #3f2329;
   --text: #f8eff0;
   --muted: #d3bfc1;
-  --border: #4a3238; --edge: #b06a7a;
+  --border: #4a2e35; --edge: #b06a7a;
   --accent: #f96985;
   --accent-ink: #24060f;
   --accent-soft: #54202e;
@@ -67,7 +67,7 @@
   --info: #8fbcf2;
   --info-soft: #172739;
   --focus: #fff4ee;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow: none; --card-line: #4a2e35;
   color-scheme: dark;
 }
 
@@ -135,7 +135,7 @@ select { appearance: none; padding: .5rem 2.1rem .5rem .85rem; border: 1px solid
 select option { background: var(--bg); color: var(--text); }
 button { padding: .5rem 1.1rem; border-radius: var(--r-control); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
 button:hover { filter: brightness(1.08); }
-button.quiet { background: transparent; color: var(--text); border-color: var(--edge); }
+button.quiet { background: var(--surface-2); color: var(--text); border-color: transparent; }
 button:active { transform: scale(.98); }
 button:disabled { opacity: .7; cursor: default; }
 .top-row { padding-bottom: .5rem; }
@@ -159,7 +159,7 @@ button:disabled { opacity: .7; cursor: default; }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 #out { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 56rem) { #out { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } .wide { grid-column: 1 / -1; } }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); min-width: 0; }
 .card h2 { font-size: 1.25rem; letter-spacing: -.01em; }
 .figure, .big, h2, .brand .name { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .sum { display: flex; flex-wrap: wrap; gap: 1rem 4rem; align-items: end; }
@@ -167,6 +167,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .figure { font-size: clamp(3rem, 12vw, 4.5rem); font-weight: 750; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .big { font-size: 2rem; font-weight: 720; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; min-height: 2.75rem; margin: 0 0 .5rem; font-weight: 600; }
+/* With nothing to say it takes no room. */
+.status:has(#status:empty):not(:has(button:not([hidden]))) { min-height: 0; margin: 0; }
 .status.bad { color: var(--bad); }
 .foot { max-width: 72rem; margin: 0 auto 2rem; padding: 0 1rem; color: var(--muted); }
 
@@ -207,4 +209,4 @@ main:focus-visible { outline: none; }
 .choice:hover { background: var(--surface-2); filter: none; }
 .choice .num { font-weight: 650; }
 #share { margin-top: 0; }
-.brand .back { color: inherit; }
+.brand .back { color: inherit; min-height: 2.75rem; display: inline-flex; align-items: center; margin-right: .25rem; }
