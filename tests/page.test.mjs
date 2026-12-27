@@ -152,6 +152,21 @@ test("a name from the bank reads like a name", () => {
     ["Corner Market", "Zelle to Sam Lee", "Zelle from Sam Lee", "Corner Shop", "Zelle payment to", "AMC", "Film Club+", "A + B Books"]);
 });
 
+test("a month says how many days had no spending and which had the most", () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const say = (from, to, days, through) => {
+    const p = { label: "This month", from, to, days, purchases: [], categories: [] };
+    run("S.at = null; $('days').replaceChildren(...v[0].days.map(() => el('div', {}, el('b'), el('i'), el('span')))); dayChart(v[0], { through: v[1], periods: [v[0], null, v[0], v[0]] })", [p, through]);
+    return see("day-facts").hidden ? "" : see("day-facts").textContent;
+  };
+  const month = Array(31).fill(0);
+  month[1] = 1800; month[3] = 12360; month[4] = -500;
+  assert.equal(say("2026-12-01", "2026-12-31", month, "2026-12-06"), "3 of 6 days had no everyday spending. The most was $124 on Fri, Dec 4.", "days still to come do not count");
+  assert.equal(say("2026-12-01", "2026-12-31", month, "2026-12-02"), "", "too early to sum up");
+  assert.equal(say("2026-12-01", "2026-12-31", Array(31).fill(0), "2026-12-20"), "");
+  assert.equal(say("2026-12-14", "2026-12-20", [100, 0, 0, 0, 0, 0, 0], "2026-12-20"), "", "a week has bars with amounts");
+});
+
 test("a year of months opens to categories, and says which month is not loaded", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });
