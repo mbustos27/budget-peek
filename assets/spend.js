@@ -332,7 +332,7 @@ function dayChart(p, s) {
     for (const e of box.children) e.classList.remove("on");
     const n = p.purchases.filter(fresh).length;
     $("day-pick").textContent = n ? `Latest purchases, ${n} new since ${day(S.since)}` : "Latest purchases";
-    $("day-hint").textContent = "Tap a day above to see only that day.";
+    $("day-hint").textContent = "Tap a day to see only that day.";
     rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true);
     // The search box comes with the whole list, so the short page stays short.
     const more = [...$("day-list").children].map((x) => x.querySelector("button.quiet")).find(Boolean);

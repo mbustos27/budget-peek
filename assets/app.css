@@ -309,7 +309,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .big { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 .25rem; font-variant-numeric: tabular-nums; }
 .diff { font-weight: 600; }
 .diff:empty { display: none; }
-.day-top { margin-top: 1rem; }
+.day-top { margin-top: 0; }
 .card .day-pick { color: var(--text); margin: 0; font-variant-numeric: tabular-nums; }
 .days { touch-action: pan-y; cursor: pointer; border-radius: .5rem; display: flex; align-items: stretch; gap: 2px; height: 8.5rem; margin-top: 1.25rem; }
 .days.week { gap: .4rem; }
@@ -336,7 +336,17 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .days:not(.week) .day b, .days:not(.week) .day span { position: relative; z-index: 1; font-size: .75rem; line-height: 1.15rem; height: auto; }
 .days:not(.week) .day.on { box-shadow: 0 0 0 2px var(--text); }
 .days:not(.week) .day.later { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
-.spend-cols { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+/* The numbers and the calendar, then that day's purchases, then the categories: one under the other on a phone, side by side when there is room. */
+.spend-cols { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 40.5rem) {
+  .spend-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+  .spend-cols > :first-child { grid-row: 1 / span 2; }
+  .spend-cols > :nth-child(2) { margin-top: -.7rem; }
+}
+@container (min-width: 62rem) {
+  .spend-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; }
+  .spend-cols > :first-child { grid-row: auto; }
+}
 .more button { margin-top: .4rem; }
 .spend-cols > div { container-type: inline-size; min-width: 0; }
 .cats, .cats ul { list-style: none; margin: .4rem 0; padding: 0; }
