@@ -84,6 +84,18 @@ test("the running week has a line at an even share of what it started with", () 
   assert.equal(show(70000, { ...p, from: "2026-12-11", to: "2026-12-17" }), "", "an older week");
 });
 
+test("a year of months opens to categories, and says which month is not loaded", () => {
+  const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
+  const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });
+  const periods = [p("Last month", "2026-11-01", "2026-11-30", 30000), p("This month", "2026-12-01", "2026-12-31", 9000, [cat("Coffee", 9000), cat("Rent", 80000, true)])];
+  const show = (older) => { run("byMonth(v)", { through: "2026-12-20", periods, older }); return see("months").children.map((x) => x.textContent); };
+  assert.deepEqual(show([old("2026-08-01", 10000), old("2026-09-01", 20000)]), ["Dec 2026$90Coffee$90", "Nov 2026$300", "Oct 2026: no purchases loaded", "Sep 2026$200Fuel$200", "Aug 2026$100Fuel$100"]);
+  assert.equal(see("months-usual").textContent, "Everyday spending: $200 in an average month, over 3 full months.", "without the running month or the missing one");
+  assert.equal(see("months-box").hidden, false);
+  show([]);
+  assert.equal(see("months-box").hidden, true, "two months are on the buttons already");
+});
+
 test("purchases with no category are listed with the categories used most", () => {
   const { run, see } = page(), buy = (date, name, cents, category, x = {}) => ({ date, name, cents, category, ...x }), no = "Not sorted yet";
   const show = (now, old, sorts = ["Fuel", "Coffee", "Rent", "Pets", no]) => { run("S.view = { sorts: v.sorts }; toSort(v.s)", { sorts, s: { periods: [null, null, { purchases: now }, { purchases: old }] } }); return see("tosort-box").hidden ? "" : see("tosort-h").textContent + " " + see("tosort").textContent; };

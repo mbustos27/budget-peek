@@ -22,6 +22,9 @@ pub struct Spending {
     /// Kept in splits.json, a file of its own, so an earlier version still reads the rest.
     #[serde(skip)]
     pub splits: Vec<Split>,
+    /// Totals of earlier months, kept in months.json.
+    #[serde(skip)]
+    pub months: Vec<crate::months::Saved>,
 }
 
 /// One purchase counted in two categories: `part` of it in `category`, and the rest where the rules put it.
@@ -44,6 +47,7 @@ impl Default for Spending {
             ignore: vec![],
             purchases: vec![],
             splits: vec![],
+            months: vec![],
         }
     }
 }
@@ -86,6 +90,8 @@ pub struct SpendView {
     pub periods: Vec<Period>,
     /// Up to 8 weeks, oldest first, for the bars. Only weeks the purchases cover from their first days.
     pub weeks: Vec<Period>,
+    /// Up to 10 months before last month, oldest first.
+    pub older: Vec<crate::months::Month>,
 }
 
 impl SpendView {
@@ -239,6 +245,7 @@ impl Spending {
             .collect();
         Some(SpendView {
             weeks,
+            older: crate::months::older(self, today, covered),
             through: self.through,
             periods: spans
                 .into_iter()
@@ -251,7 +258,7 @@ impl Spending {
     }
 
     /// Every purchase from `from` to `to`, as shown.
-    fn buys<'a>(&'a self, from: NaiveDate, to: NaiveDate, covered: &'a [&str]) -> impl Iterator<Item = Buy> + 'a {
+    pub(crate) fn buys<'a>(&'a self, from: NaiveDate, to: NaiveDate, covered: &'a [&str]) -> impl Iterator<Item = Buy> + 'a {
         let splits = self.split_purchases();
         let shown = move |(_, p): &(usize, &Purchase)| p.date >= from && p.date <= to && !self.ignored(&p.merchant);
         self.purchases.iter().enumerate().filter(shown).flat_map(move |(i, p)| {
@@ -496,6 +503,7 @@ pub(crate) fn cells(text: &str) -> Result<Vec<Vec<String>>, String> {
 pub fn load(dir: &Path) -> Result<Spending, String> {
     let mut s: Spending = crate::store::read_json(&dir.join("spending.json"))?.unwrap_or_default();
     s.splits = crate::store::read_json(&dir.join("splits.json"))?.unwrap_or_default();
+    s.months = crate::months::load(dir)?;
     Ok(s)
 }
 
@@ -519,6 +527,7 @@ pub fn save(dir: &Path, s: &Spending) -> Result<(), String> {
     let same = |old: Spending| {
         Spending {
             splits: s.splits.clone(),
+            months: s.months.clone(),
             ..old
         } == *s
     };

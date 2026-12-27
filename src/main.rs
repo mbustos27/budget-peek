@@ -5,6 +5,7 @@ mod bank;
 mod guess;
 mod list;
 mod model;
+mod months;
 mod moves;
 mod prices;
 mod push;
@@ -332,6 +333,15 @@ enum SpendCmd {
         /// The last day the files cover. Today if left out.
         #[arg(long)]
         through: Option<NaiveDate>,
+    },
+    /// Add up whole months from before the purchases that are kept, for "Month by month". Takes the same files as
+    /// import, and keeps only what each category came to in each month.
+    Months {
+        #[arg(required = true)]
+        files: Vec<std::path::PathBuf>,
+        /// The last day the files cover.
+        #[arg(long)]
+        through: NaiveDate,
     },
     /// Put merchants whose name contains TEXT in CATEGORY. The longest matching text wins.
     Rule {
@@ -932,6 +942,29 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
                 }
             }
             said
+        }
+        SpendCmd::Months { files, through } => {
+            let mut all = vec![];
+            for file in &files {
+                let bytes = std::fs::read(file).map_err(|e| format!("{} could not be read: {e}", file.display()))?;
+                let f = spend::read(&bank::decode(&bytes)).map_err(|e| format!("{}: {e}", file.display()))?;
+                all.extend(f.purchases);
+            }
+            let taken = months::add(&mut s, all, through);
+            months::save(dir, &s.months)?;
+            return Ok(match (taken.first(), taken.last()) {
+                (Some(a), Some(b)) => format!(
+                    "{} added up, {} to {}.",
+                    if taken.len() == 1 {
+                        "1 month".into()
+                    } else {
+                        format!("{} months", taken.len())
+                    },
+                    a.format("%Y-%m"),
+                    b.format("%Y-%m")
+                ),
+                _ => "No whole month in the files that is not here already.".into(),
+            });
         }
         SpendCmd::Ignore { text } => {
             if text.trim().is_empty() {

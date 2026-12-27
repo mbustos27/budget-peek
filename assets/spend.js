@@ -52,9 +52,39 @@ function spending(b) {
     if (to) { S.period = key(to); S.at = null; S.open.clear(); mark(); period(to, s); }
   };
   mark();
+  byMonth(s);
   toSort(s);
   period(all.find((p) => key(p) === S.period), s);
 }
+
+/** A year of months, newest first. A tap opens one to its largest categories. */
+function byMonth(s) {
+  const find = (l) => s.periods.find((p) => p.label === l), box = $("months"), was = new Set([...box.querySelectorAll("details[open]")].map((d) => d.id));
+  const top = (p) => p.categories.filter((c) => !c.covered && c.cents > 0).map((c) => [c.name, c.cents]).slice(0, 5);
+  const near = [find("Last month"), find("This month")].filter((p) => p && p.purchases?.length).map((p) => ({ from: p.from, everyday_cents: p.everyday_cents, categories: top(p), part: s.through < p.to }));
+  const all = [...(s.older || []), ...near].reverse(), full = all.filter((m) => !m.part);
+  $("months-box").hidden = all.length < 3;
+  if (all.length < 3) return;
+  const most = Math.max(1, ...all.map((m) => m.everyday_cents)), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  $("months-usual").textContent = `Everyday spending: ${dollars(full.reduce((n, m) => n + m.everyday_cents, 0) / full.length)} in an average month, over ${full.length} full months.`;
+  const rows = [];
+  all.forEach((m, i) => {
+    // A month between two others can be missing.
+    for (let n = i ? gap(all[i - 1].from, m.from) : 1, d = new Date((i ? all[i - 1] : m).from + "T12:00:00"); n > 1; n--) {
+      d.setMonth(d.getMonth() - 1);
+      rows.push(el("li", { class: "muted none", text: `${name({ from: d.toLocaleDateString("en-CA") })}: no purchases loaded` }));
+    }
+    const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}` },
+      el("span", { text: name(m) }), el("i", { class: m.part ? "part" : "", "aria-hidden": "true", vars: { "--h": Math.max(0, m.everyday_cents) / most } }), el("b", { class: "num", text: dollars(m.everyday_cents) })),
+    el("ul", {}, ...m.categories.map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
+    d.open = was.has(d.id);
+    rows.push(el("li", {}, d));
+  });
+  box.replaceChildren(...rows);
+}
+
+/** How many months from the earlier day back to the later one: 1 for neighbors. */
+const gap = (a, b) => (Number(a.slice(0, 4)) - Number(b.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(b.slice(5, 7));
 
 /** Icons for common category names; any other name gets its first letter. */
 const ICONS = {

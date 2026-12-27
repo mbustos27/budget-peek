@@ -71,6 +71,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek autostart on` | start it when you sign in; `off` undoes it |
 | `peek show` | the same numbers as text |
 | `peek spend import FILE FILE ...` | load bank files |
+| `peek spend months FILE ... --through DATE` | add up earlier months for "Month by month", without keeping their purchases |
 | `peek pay add 2027-01-08 700` | add a paycheck; `--weeks 2` when it covers two |
 | `peek line set phone --amount 45 --due 2027-03-08` | add or change a bill |
 | `peek balance set checking 640` | set a balance |
