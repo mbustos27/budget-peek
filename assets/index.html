@@ -47,7 +47,7 @@
   <div id="out" hidden>
     <p id="short" class="short-note" hidden></p>
     <div class="row hero-row">
-      <section class="card hero" aria-labelledby="hero-h">
+      <section class="card hero" aria-labelledby="hero-h" id="hero">
         <svg class="scene" viewBox="0 18 360 206" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <defs>
             <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="250"><stop class="sky-a" offset="0"/><stop class="sky-b" offset=".62"/><stop class="sky-c" offset="1"/></linearGradient>
@@ -219,6 +219,12 @@
       <ul id="pot-rows" class="plan"></ul>
       <p id="pot-foot" class="muted small"></p>
     </details>
+    <nav id="tabs" class="tabs" aria-label="Parts of this page">
+      <button type="button" data-to="hero" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500a7 5.500 0 0 1 7-5.500h3l3.500-2v3.500c1 .8 1.500 1.500 2 2.500h1.500v4h-2c-.6 1-1.200 1.500-2 2V20h-3v-1.500h-4V20H7v-2.500c-2-1.200-3-3-3-5zM10 10h3.500"/></svg>This week</button>
+      <button type="button" data-to="soon-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500h15V20h-15zM4.500 10.500h15M8.500 4v4M15.500 4v4"/></svg>Coming up</button>
+      <button type="button" data-to="list-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h11M9 12h11M9 17h11M4.500 7h.01M4.500 12h.01M4.500 17h.01"/></svg>List</button>
+      <button type="button" data-to="spend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M10 20V9M15 20v-5M20 20V5"/></svg>Spending</button>
+    </nav>
   </div>
 </main>
 <dialog id="settings" class="settings" aria-labelledby="settings-h">

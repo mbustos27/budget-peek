@@ -331,6 +331,22 @@ async function refresh() {
 /** The "Who owes you" page, with the look this one has now. It is on another port, so it cannot read the settings kept here. */
 const paybackAt = (url) => `${url}?${new URLSearchParams({ back: location.port, theme: localStorage.getItem("budget-peek.theme") || "system", size: localStorage.getItem("budget-peek.size") || "normal", hide: S.hide ? "1" : "" })}`;
 
+/** The bar at the bottom of a phone: each button goes to its card, and the card on screen is marked. */
+function tabBar() {
+  const all = [...$("tabs").children], mark = (id) => { for (const b of all) if (b.dataset.to === id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); };
+  const see = new IntersectionObserver((seen) => { for (const s of seen) if (s.isIntersecting) mark(s.target.id); }, { rootMargin: "-30% 0px -69% 0px" });
+  for (const b of all) {
+    const card = $(b.dataset.to), behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    see.observe(card);
+    b.addEventListener("click", () => {
+      if (b === all[0]) scrollTo({ top: 0, behavior }); else card.scrollIntoView({ block: "start", behavior });
+      const h = card.querySelector("h2");
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    });
+  }
+}
+
 /* ---------- prefs, same keys and choices as the other windows ---------- */
 
 function applyPrefs() {
@@ -360,6 +376,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("hide-word").textContent = on ? "Show" : "Hide";
     if (S.view && S.view.budget) { const back = keepFocus(); paint(S.view.budget); back(); }
   };
+  tabBar();
   $("hide").addEventListener("click", () => { kept("hide", S.hide ? "" : "1"); hide(!S.hide); });
   hide(kept("hide") === "1");
   swipes();
