@@ -120,6 +120,21 @@ test("the Who owes you page gets the look and the hidden amounts of this one", (
   assert.equal(at(), "http://127.0.0.1:8795/?back=8793&theme=dark&size=large&hide=1");
 });
 
+test("days still to come show the bills and the pay that fall on them", () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const b = { upcoming: [{ date: "2026-12-22", line: "Phone", cents: 5000 }, { date: "2026-12-24", line: "Water", cents: 3000 }, { date: "2026-12-18", line: "Old", cents: 100 }, { date: "2027-01-05", line: "Rent", cents: 90000 }], payday: { date: "2026-12-24" }, weekly_pay_cents: 70000, week: null };
+  const show = (from, to, n) => {
+    const p = { label: "This month", from, to, days: Array(n).fill(100), purchases: [], categories: [] };
+    run("S.view = { budget: v[0] }; S.at = null; $('days').replaceChildren(...v[1].days.map(() => el('div', {}, el('b'), el('i'), el('span')))); dayChart(v[1], { through: '2026-12-20', periods: [v[1], null, v[1], v[1]] })", [b, p]);
+    return see("days").children.map((x) => x.children[0].textContent);
+  };
+  assert.deepEqual(show("2026-12-18", "2026-12-24", 7), ["$1", "$1", "$1", "", "$50", "", "+$700"], "pay is what shows on a day with both");
+  assert.equal(see("day-ahead").textContent, "Still to come: Phone Dec 22, $50; Paycheck Dec 24, +$700; Water Dec 24, $30.");
+  assert.deepEqual(show("2026-12-01", "2026-12-31", 31).slice(20, 25), ["", "$50", "", "$700", ""]);
+  show("2026-12-14", "2026-12-20", 7);
+  assert.equal(see("day-ahead").hidden, true, "nothing is left to come in a week that is over");
+});
+
 test("a year of months opens to categories, and says which month is not loaded", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });

@@ -328,6 +328,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: .8125rem; color: var(--muted); }
 .day b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
 .day i { width: 100%; max-width: 2.5rem; min-height: 2px; height: calc(var(--h) * 5.75rem); border-radius: 4px 4px 0 0; background: var(--accent); }
+.day.later b.pay { color: var(--ok); font-weight: 600; } .day.later b.bill { color: var(--muted); }
+.days:not(.week) .day.later:has(b:not(:empty)) { box-shadow: inset 0 0 0 1px var(--edge); }
 .days.week:has(.on) .day:not(.on, .none, .later) i { background: var(--bar-rest); }
 .day.on :is(b, span) { color: var(--text); font-weight: 600; }
 .day.none i { height: 2px; background: var(--edge); }

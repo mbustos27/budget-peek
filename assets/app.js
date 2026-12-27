@@ -93,14 +93,18 @@ function away(iso) {
   return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
 }
 
+/** What is dated from today on, soonest first. The next paycheck stands among the bills, so what comes before it and after it shows. */
+function ahead(b) {
+  const now = today(), pay = b.payday ? [{ date: b.payday.date, line: "Paycheck", cents: b.weekly_pay_cents, pay: true }] : [];
+  return [...pay, ...b.upcoming].filter((u) => u.date >= now).sort((x, y) => x.date.localeCompare(y.date));
+}
+
 function soon(b) {
-  const now = today();
-  // The next paycheck stands among the bills, so what comes before it and after it shows.
-  const pay = b.payday && b.payday.date >= now ? [{ date: b.payday.date, line: "Paycheck", cents: b.weekly_pay_cents, pay: true }] : [];
-  capped($("soon"), [...pay, ...b.upcoming].filter((u) => u.date >= now).sort((x, y) => x.date.localeCompare(y.date)).map((u) =>
+  const all = ahead(b);
+  capped($("soon"), all.map((u) =>
     el("li", {}, el("time", { datetime: u.date, class: u.pay ? "tile pay" : "tile" }, day(u.date).split(" ")[0], " ", el("b", { text: day(u.date).split(" ")[1] })),
       el("span", {}, u.line, " ", el("span", { class: "tag", text: away(u.date) + (u.pay ? (b.season ? ", the usual amount" : ", the average amount") : "") })),
-      el("span", { class: u.pay ? "num pay" : "num", text: `${u.pay ? "+" : ""}${exact(u.cents)}` }))), 3 + pay.length, "No dated bills.");
+      el("span", { class: u.pay ? "num pay" : "num", text: `${u.pay ? "+" : ""}${exact(u.cents)}` }))), 3 + all.filter((u) => u.pay).length, "No dated bills.");
   subscriptions(b);
   const p = b.payoff;
   if (!p) return void ($("payoff-end").textContent = "");

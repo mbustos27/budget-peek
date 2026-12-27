@@ -297,6 +297,11 @@ function dayChart(p, s) {
     return { cents, d, later: d.toLocaleDateString("en-CA") > s.through };
   });
   const last = days.filter((x) => !x.later).length - 1;
+  // Days still to come show the bills and the pay that fall on them, and the line under them says what they are.
+  const coming = S.view && S.view.budget && S.view.budget.upcoming ? ahead(S.view.budget) : [], on = (x) => { const iso = x.d.toLocaleDateString("en-CA"); return x.later ? coming.filter((u) => u.date === iso) : []; };
+  const due = days.flatMap(on), some = due.slice(0, 3).map((u) => `${u.line} ${day(u.date)}, ${u.pay ? "+" : ""}${dollars(u.cents)}`);
+  $("day-ahead").hidden = !due.length || last < 0;
+  $("day-ahead").textContent = due.length ? `Still to come: ${some.join("; ")}${due.length > 3 ? `; and ${due.length - 3} more` : ""}.` : "";
   $("day-pick").hidden = box.hidden = last < 0;
   $("day-list").hidden = $("day-hint").hidden = $("find-open").hidden = last < 0;
   // New numbers come every so often. A picked day, a search or an open list is still there after them.
@@ -366,7 +371,9 @@ function dayChart(p, s) {
     bar.style.setProperty("--h", Math.max(0, x.cents) / top);
     bar.style.setProperty("--shade", `${Math.round(45 * Math.sqrt(Math.max(0, x.cents) / top))}%`);
     bar.style.setProperty("--col", i ? "auto" : skip + 1);
-    b.textContent = x.later ? "" : week ? dollars(x.cents) : !x.cents ? "" : tiny(x.cents);
+    const next = on(x), pay = next.filter((u) => u.pay);
+    b.className = pay.length ? "pay" : next.length ? "bill" : "";
+    b.textContent = next.length ? (pay.length && week ? "+" : "") + tiny((pay.length ? pay : next).reduce((n, u) => n + u.cents, 0)) : x.later ? "" : week ? dollars(x.cents) : !x.cents ? "" : tiny(x.cents);
     at.textContent = week ? x.d.toLocaleDateString("en-US", { weekday: "short" }) : String(x.d.getDate());
   });
   let at = -1;
