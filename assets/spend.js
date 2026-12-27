@@ -67,7 +67,10 @@ function byMonth(s) {
   if (all.length < 3) return;
   const paid = s.paid || {}, some = all.some((m) => paid[m.from] !== undefined), most = Math.max(1, ...all.map((m) => Math.max(m.everyday_cents, paid[m.from] || 0))), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const usual = full.reduce((n, m) => n + m.everyday_cents, 0) / full.length;
-  $("months-usual").textContent = `Everyday spending: ${dollars(usual)} in an average month, over ${full.length} full months. The line on each bar marks it.${some ? " The thin bar is pay." : ""}`;
+  $("months-usual").textContent = `Everyday spending: ${dollars(usual)} in an average month, over ${full.length} full months. The line on each bar marks it.${some ? " Bills are not in it." : ""}`;
+  const pays = full.map((m) => paid[m.from]).filter((x) => x !== undefined);
+  $("months-pay").hidden = !some;
+  if (some) $("months-pay").textContent = `Pay is the thin bar${pays.length > 1 ? `: ${dollars(pays.reduce((a, b) => a + b, 0) / pays.length)} in an average month, over ${pays.length} full months` : ""}.`;
   box.style.setProperty("--usual", usual / most);
   const off = (m) => { const n = Math.round(m.everyday_cents / 100) - Math.round(usual / 100); return !n ? "The same as the average month." : `${dollars(Math.abs(n) * 100)} ${n > 0 ? "above" : "below"} the average month${m.part ? " so far" : ""}.`; };
   const rows = [];

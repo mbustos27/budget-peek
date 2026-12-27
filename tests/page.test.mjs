@@ -106,7 +106,12 @@ test("a year of months opens to categories, and says which month is not loaded",
   run("byMonth(v)", { through: "2026-12-20", periods, older: [old("2026-10-01", 10000)], paid: { "2026-12-01": 45000 } });
   assert.match(see("months").children[0].textContent, /^Dec 2026\$90[^P]*month so far\.Pay\$450Coffee/);
   assert.doesNotMatch(see("months").children[1].textContent, /Pay/, "a month without known pay says nothing");
-  assert.match(see("months-usual").textContent, /The thin bar is pay\.$/);
+  assert.match(see("months-usual").textContent, /Bills are not in it\.$/);
+  assert.equal(see("months-pay").textContent, "Pay is the thin bar.", "one running month is no average");
+  run("byMonth(v)", { through: "2026-12-20", periods, older: [old("2026-10-01", 10000), old("2026-09-01", 10000)], paid: { "2026-12-01": 90000, "2026-10-01": 40000, "2026-09-01": 20000 } });
+  assert.equal(see("months-pay").textContent, "Pay is the thin bar: $300 in an average month, over 2 full months.", "without the running month");
+  run("byMonth(v)", { through: "2026-12-20", periods, older: [old("2026-10-01", 10000)] });
+  assert.equal(see("months-pay").hidden, true);
   show([]);
   assert.equal(see("months-box").hidden, true, "two months are on the buttons already");
 });
