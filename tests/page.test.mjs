@@ -70,6 +70,15 @@ test("what is owed shows as one total, and not at all when it is nothing", () =>
   assert.doesNotMatch(see("balances").textContent, /Owed/);
 });
 
+test("under a month, an open category shows its months, and a month that is not loaded is a question mark", () => {
+  const { run } = page(), p = (label, from, to, cents) => ({ label, from, to, purchases: [{}], categories: [{ name: "Coffee", cents }] });
+  const s = { through: "2026-12-23", weeks: [], periods: [p("This month", "2026-12-01", "2026-12-31", 700), p("Last month", "2026-11-01", "2026-11-30", 1000)], older: [{ from: "2026-08-01", categories: [["Fuel", 5]] }, { from: "2026-09-01", categories: [["Coffee", 2000]] }] };
+  const text = (c, month) => { const e = run("trend(v[0], v[1], v[2])", [c, s, month]); return e && e.textContent; };
+  assert.equal(text({ name: "Coffee" }, true), "$10 in an average month, over 3 full months.$0Aug$20Sep?Oct$10Nov$7Dec");
+  assert.equal(text({ name: "Coffee" }, false), null, "a week still compares weeks");
+  assert.equal(text({ name: "Coffee", covered: true }, true), null);
+});
+
 test("the running week has a line at an even share of what it started with", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = { label: "This week", from: "2026-12-18", to: "2026-12-24", everyday_cents: 6000, days: [1000, 2000, 3000, 0, 0, 0, 0], purchases: [] };
   const show = (start, on = p) => { run("S.view = { budget: { week: { left_cents: v[0] } } }; dayChart(v[2], v[1])", [start, { through: "2026-12-20", periods: [p] }, on]); return see("day-line").hidden ? "" : see("day-line").textContent; };

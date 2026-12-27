@@ -351,12 +351,14 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .trend-bars { display: flex; gap: .25rem; }
 .trend-bars > div { flex: 1 1 0; min-width: 0; height: 5.25rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: .75rem; color: var(--muted); white-space: nowrap; }
 .trend-bars > div:first-child { align-items: flex-start; } .trend-bars > div:last-child { align-items: flex-end; }
+.trend-bars.by-month > div { align-items: center; }
 .trend-bars b { align-self: center; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .trend-bars i { width: 100%; min-height: 2px; height: calc(var(--h) * 2.75rem); border-radius: 3px 3px 0 0; background: var(--bar-rest); }
 .trend-bars > div:last-child i { background: var(--accent); }
 .trend-bars > .part:last-child i { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 /* Narrow bars name the highest week and the latest. */
 @container (max-width: 20rem) { .trend { margin: .25rem 0 .5rem; } .trend-bars > div:not(.key) b { visibility: hidden; } }
+@container (max-width: 15rem) { .cats details ul { margin-left: 0; } }
 .trend-bars span { height: 1.3rem; line-height: 1.5rem; }
 .cats ul { margin: 0 2rem .75rem 3.25rem; }
 .cats ul li:not(.more) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; padding: .3rem 0; align-items: baseline; }

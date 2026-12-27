@@ -79,7 +79,7 @@ function byMonth(s) {
     }
     const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}` },
       el("span", { text: name(m) }), el("i", { "aria-hidden": "true" }, el("i", { class: m.part ? "part" : "", vars: { "--h": Math.max(0, m.everyday_cents) / most } })), el("b", { class: "num", text: dollars(m.everyday_cents) })),
-    el("ul", {}, el("li", { class: "muted", text: off(m) }), ...m.categories.map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
+    el("ul", {}, el("li", { class: "muted", text: off(m) }), ...m.categories.filter((c) => c[1] > 0).slice(0, 5).map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
     d.open = was.has(d.id);
     rows.push(el("li", {}, d));
   });
@@ -400,17 +400,34 @@ function beforeName(p) {
   return `the same days last ${p.label.endsWith("week") ? "week" : "month"}`;
 }
 
-/** One category in each week on the page, or null when there is nothing to compare. A bill's weeks say nothing. */
-function trend(c, s) {
-  const each = s.weeks.map((w) => ({ w, cents: (w.categories.find((x) => x.name === c.name) || { cents: 0 }).cents, part: s.through < w.to }));
-  const full = each.filter((x) => !x.part), top = Math.max(1, ...each.map((x) => x.cents));
+/** One category in each of the last 8 months, oldest first. A month that is not loaded has no amount. */
+function monthsOf(c, s) {
+  const near = s.periods.filter((p) => /month$/.test(p.label) && p.purchases.length), known = {};
+  for (const m of s.older || []) known[m.from] = { cents: (m.categories.find((x) => x[0] === c.name) || [0, 0])[1] };
+  for (const p of near) known[p.from] = { cents: (p.categories.find((x) => x.name === c.name) || { cents: 0 }).cents, part: s.through < p.to };
+  const have = Object.keys(known).sort(), out = [];
+  if (!have.length) return out;
+  for (const d = new Date(have.at(-1) + "T12:00:00"); out.length < 8; d.setMonth(d.getMonth() - 1)) {
+    const from = d.toLocaleDateString("en-CA");
+    if (from < have[0]) break;
+    out.unshift({ w: { from }, ...(known[from] || { cents: 0, none: true }) });
+  }
+  return out;
+}
+
+/** One category in each week on the page, or in each month under a month, or null when there is nothing to compare. A bill's say nothing. */
+function trend(c, s, month) {
+  const months = month ? monthsOf(c, s) : [], by = months.filter((x) => !x.part && !x.none).length > 1 ? "month" : "week";
+  const each = by === "month" ? months : s.weeks.map((w) => ({ w, cents: (w.categories.find((x) => x.name === c.name) || { cents: 0 }).cents, part: s.through < w.to }));
+  const name = (x) => (by === "week" ? day(x.w.from) : new Date(x.w.from + "T12:00:00").toLocaleDateString("en-US", { month: "short" }));
+  const full = each.filter((x) => !x.part && !x.none), top = Math.max(1, ...each.map((x) => x.cents));
   if (c.covered || full.length < 2 || each.filter((x) => x.cents > 0).length < 2) return null;
   const usual = full.reduce((n, x) => n + x.cents, 0) / full.length;
   return el("div", { class: "trend" },
-    el("p", { class: "small", text: `${dollars(usual)} in an average week, over the last ${full.length} full weeks.` }),
-    el("div", { class: "trend-bars", role: "img", "aria-label": each.map((x) => `Week of ${day(x.w.from)}: ${dollars(x.cents)}${x.part ? " so far" : ""}`).join(", ") },
-      ...each.map((x, i) => el("div", { class: (x.part ? "part" : "") + (x.cents === top || i === each.length - 1 ? " key" : "") }, el("b", { text: tiny(x.cents) }), el("i", { vars: { "--h": Math.max(0, x.cents) / top } }),
-        el("span", { text: i === 0 || i === each.length - 1 ? day(x.w.from) : "" })))));
+    el("p", { class: "small", text: `${dollars(usual)} in an average ${by}, over ${by === "week" ? `the last ${full.length} full weeks` : `${full.length} full months`}.` }),
+    el("div", { class: "trend-bars" + (by === "month" ? " by-month" : ""), role: "img", "aria-label": each.map((x) => `${by === "week" ? "Week of " : ""}${name(x)}: ${x.none ? "not loaded" : dollars(x.cents)}${x.part ? " so far" : ""}`).join(", ") },
+      ...each.map((x, i) => el("div", { class: (x.part ? "part" : "") + (x.none || x.cents === top || i === each.length - 1 ? " key" : "") }, el("b", { text: x.none ? "?" : tiny(x.cents) }), el("i", { vars: { "--h": Math.max(0, x.cents) / top } }),
+        el("span", { text: by === "month" || i === 0 || i === each.length - 1 ? name(x) : "" })))));
 }
 
 function period(p, s) {
@@ -460,7 +477,7 @@ function period(p, s) {
         el("span", { class: "cat-line" }, el("span", { class: "cat-name", text: c.name }), " ", el("span", { class: "tag", text: change(c) })),
         el("span", { class: "num", text: exact(c.cents) }),
         el("span", { class: "track", "aria-hidden": "true" }, el("i", { vars: { "--h": Math.max(0, c.cents) / top } }))),
-      trend(c, s), capped(el("ul"), c.merchants.map((m) => merchantRow(m, s.periods[3] && p.from >= s.periods[3].from)), 5, ""));
+      trend(c, s, whole), capped(el("ul"), c.merchants.map((m) => merchantRow(m, s.periods[3] && p.from >= s.periods[3].from)), 5, ""));
     d.open = S.open.has(c.name);
     d.addEventListener("toggle", () => { if (d.open) S.open.add(c.name); else S.open.delete(c.name); });
     return el("li", {}, d);

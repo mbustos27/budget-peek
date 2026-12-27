@@ -10,7 +10,6 @@ use std::path::Path;
 const FILE: &str = "months.json";
 /// With this month and last month, a year.
 const OLDER: u32 = 10;
-const TOP: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +25,7 @@ pub struct Saved {
 pub struct Month {
     pub from: NaiveDate,
     pub everyday_cents: i64,
-    /// The largest everyday categories, largest first.
+    /// The everyday categories, largest first.
     pub categories: Vec<(String, i64)>,
 }
 
@@ -107,8 +106,6 @@ pub fn older(s: &Spending, today: NaiveDate, covered: &[&str]) -> Vec<Month> {
             let mut categories: Vec<_> = sum.categories.into_iter().filter(|(c, _)| !bill(c)).collect();
             let everyday_cents = categories.iter().map(|x| x.1).sum();
             categories.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-            categories.retain(|x| x.1 > 0);
-            categories.truncate(TOP);
             Some(Month {
                 from: m,
                 everyday_cents,
