@@ -207,7 +207,8 @@ const sayUnder = (id) => $(id).after($("sorted"));
 function toSort(s) {
   const all = s.periods.slice(2, 4).flatMap((p) => p.purchases), can = sorts();
   const open = can ? all.filter((x) => x.category === "Not sorted yet" && !x.of).sort((a, b) => b.date.localeCompare(a.date) || dearer(a, b)) : [];
-  $("tosort-box").hidden = !open.length;
+  $("tosort-box").hidden = $("tab-count").hidden = !open.length;
+  $("tab-count").replaceChildren(String(open.length), el("span", { class: "visually-hidden", text: " with no category" }));
   if (!open.length) return $("tosort").replaceChildren();
   const used = new Map();
   for (const x of all) if (!x.covered && can.includes(x.category) && x.category !== "Not sorted yet") used.set(x.category, (used.get(x.category) || 0) + 1);

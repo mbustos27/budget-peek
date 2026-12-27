@@ -472,6 +472,8 @@ details[open] > summary::after { transform: rotate(90deg); }
   .tabs button { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 3.25rem; padding: .25rem 0; border: 0; background: none; color: var(--muted); font-size: .75rem; line-height: 1.2; white-space: nowrap; }
   .tabs button[aria-current] { color: var(--accent); }
   .tabs svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .tabs button { position: relative; }
+  .count { position: absolute; top: .2rem; left: calc(50% + .35rem); min-width: 1.15rem; padding: 0 .3rem; border-radius: 1rem; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 2px var(--surface); font-size: .6875rem; line-height: 1.15rem; font-variant-numeric: tabular-nums; }
   .tabs :focus-visible { outline-offset: -3px; }
   /* A card that is not there has no button, and typing gets the whole screen. */
   #out:has(#list-card[hidden]) [data-to="list-card"], #out:has(#spend[hidden]) [data-to="spend"], body:has(:is(input, select, textarea):focus) .tabs { display: none; }
