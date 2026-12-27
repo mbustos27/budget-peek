@@ -60,7 +60,7 @@ function spending(b) {
 /** A year of months, newest first. A tap opens one to its largest categories. */
 function byMonth(s) {
   const find = (l) => s.periods.find((p) => p.label === l), box = $("months"), was = new Set([...box.querySelectorAll("details[open]")].map((d) => d.id));
-  const top = (p) => p.categories.filter((c) => !c.covered && c.cents > 0).map((c) => [c.name, c.cents]).slice(0, 5);
+  const top = (p) => p.categories.filter((c) => !c.covered).map((c) => [c.name, c.cents]);
   const near = [find("Last month"), find("This month")].filter((p) => p && p.purchases?.length).map((p) => ({ from: p.from, everyday_cents: p.everyday_cents, categories: top(p), part: s.through < p.to }));
   const all = [...(s.older || []), ...near].reverse(), full = all.filter((m) => !m.part);
   $("months-box").hidden = all.length < 3;
@@ -79,7 +79,8 @@ function byMonth(s) {
     }
     const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}` },
       el("span", { text: name(m) }), el("i", { "aria-hidden": "true" }, el("i", { class: m.part ? "part" : "", vars: { "--h": Math.max(0, m.everyday_cents) / most } })), el("b", { class: "num", text: dollars(m.everyday_cents) })),
-    el("ul", {}, el("li", { class: "muted", text: off(m) }), ...m.categories.filter((c) => c[1] > 0).slice(0, 5).map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
+    el("p", { class: "muted", text: off(m) }),
+    capped(el("ul"), m.categories.filter((c) => c[1]).map(([c, cents]) => el("li", {}, el("span", { text: c }), cents < 0 ? el("span", { class: "tag", text: "money back" }) : null, el("span", { class: "num", text: dollars(Math.abs(cents)) }))), 5, "No everyday purchases."));
     d.open = was.has(d.id);
     rows.push(el("li", {}, d));
   });
