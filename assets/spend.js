@@ -72,6 +72,15 @@ function byMonth(s) {
   $("months-pay").hidden = !some;
   box.style.setProperty("--usual", usual / most);
   const off = (m) => { const n = Math.round(m.everyday_cents / 100) - Math.round(usual / 100); return !n ? "The same as the average month." : `${dollars(Math.abs(n) * 100)} ${n > 0 ? "above" : "below"} the average month${m.part ? " so far" : ""}.`; };
+  // What an average month goes to, from the months that are over.
+  const sums = new Map();
+  for (const [c, cents] of full.flatMap((m) => m.categories)) sums.set(c, (sums.get(c) || 0) + cents / full.length);
+  /** The category that moved a month the most, in the direction the month went. */
+  const why = (m) => {
+    const up = Math.sign(Math.round(m.everyday_cents / 100) - Math.round(usual / 100)), here = new Map(m.categories);
+    const [c, n] = [...sums].map(([c, x]) => [c, up * ((here.get(c) || 0) - x)]).sort((a, b) => b[1] - a[1])[0] || [];
+    return m.part || !up || !(n >= 100) ? "" : ` Largest difference: ${c}, ${dollars(n)} ${up > 0 ? "above" : "below"}.`;
+  };
   const row = (id, title, cents, pay, note, cats, part) => {
     const d = el("details", { id }, el("summary", { "aria-label": `${title}: ${dollars(cents)}${part ? " so far" : ""}${pay === undefined ? "" : `, ${dollars(pay)} pay`}` },
       el("span", { text: title }), el("i", { "aria-hidden": "true" }, el("i", { class: part ? "part" : "", vars: { "--h": Math.max(0, cents) / most } }), pay === undefined ? null : el("i", { class: "paid", vars: { "--h": pay / most } })), el("b", { class: "num", text: dollars(cents) })),
@@ -88,11 +97,8 @@ function byMonth(s) {
       d.setMonth(d.getMonth() - 1);
       rows.push(el("li", { class: "muted none", text: `${name({ from: d.toLocaleDateString("en-CA") })}: no purchases loaded` }));
     }
-    rows.push(row("month-" + m.from, name(m), m.everyday_cents, paid[m.from], off(m), m.categories, m.part));
+    rows.push(row("month-" + m.from, name(m), m.everyday_cents, paid[m.from], off(m) + why(m), m.categories, m.part));
   });
-  // What an average month goes to, from the months that are over.
-  const sums = new Map();
-  for (const [c, cents] of full.flatMap((m) => m.categories)) sums.set(c, (sums.get(c) || 0) + cents / full.length);
   const over = pay === undefined || pays.length === full.length ? "" : `, pay over ${pays.length}`;
   rows.unshift(row("month-average", "Average", usual, pay, `Over ${full.length} full months${over}.`, [...sums].filter((c) => Math.abs(c[1]) >= 50).sort((a, b) => b[1] - a[1])));
   box.replaceChildren(...rows);

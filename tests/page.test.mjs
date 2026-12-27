@@ -99,6 +99,12 @@ test("a year of months opens to categories, and says which month is not loaded",
   const periods = [p("Last month", "2026-11-01", "2026-11-30", 30000), p("This month", "2026-12-01", "2026-12-31", 9000, [cat("Coffee", 9000), cat("Rent", 80000, true)])];
   const show = (older) => { run("byMonth(v)", { through: "2026-12-20", periods, older }); return see("months").children.map((x) => x.textContent); };
   assert.deepEqual(show([old("2026-08-01", 10000), old("2026-09-01", 20000)]), ["Average$200Over 3 full months.Fuel$100", "Dec 2026$90$110 below the average month so far.Coffee$90", "Nov 2026$300$100 above the average month.No everyday purchases.", "Oct 2026: no purchases loaded", "Sep 2026$200The same as the average month.Fuel$200", "Aug 2026$100$100 below the average month.Fuel$100"]);
+  const mix = (from, a, b) => ({ from, everyday_cents: a + b, categories: [["Fuel", a], ["Pets", b]].filter((c) => c[1]) });
+  const said = show([mix("2026-08-01", 10000, 0), mix("2026-09-01", 10000, 50000), mix("2026-10-01", 70000, 0)]);
+  assert.match(said[3], /average month\. Largest difference: Fuel, \$475 above\./);
+  assert.match(said[4], /average month\. Largest difference: Pets, \$375 above\./);
+  assert.match(said[5], /below the average month\. Largest difference: Fuel, \$125 below\.Fuel/, "a category with nothing that month counts, the largest one is named");
+  assert.doesNotMatch(said[1], /Largest/, "the running month is not over");
   assert.equal(see("months-box").hidden, false);
   const many = { ...old("2026-09-01", 100), categories: ["A", "B", "C", "D", "E", "F", "G"].map((c, i) => [c, 700 - i * 100]).concat([["Car", -5000]]) };
   assert.match(show([many])[4], /G\$1Carmoney back\$50Show 3 more$/, "every category is there, and the button counts the rest");
