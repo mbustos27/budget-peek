@@ -123,6 +123,10 @@ test("the alert shows its fixed words, and a tap opens the budget", async () => 
   await fire("push", { data: null });
   assert.deepEqual(shown, [["Budget", "A bill is due by tomorrow, the bills before the next paycheck are more than what is in the account, or a subscription went up. Open to see which."]]);
   assert.doesNotMatch(shown[0].join(" "), /\d|\$/, "no amounts on the lock screen");
+  await fire("push", { data: { json: () => ({ title: "Shop Hub", body: "A return is due", tag: "shop-hub" }) } });
+  assert.deepEqual(shown[1], ["Shop Hub", "A return is due"]);
+  await fire("push", { data: { json: () => { throw new SyntaxError("not JSON"); } } });
+  assert.deepEqual(shown[2], shown[0]);
   let closed = 0;
   const notification = { close: () => { closed++; } };
   await fire("notificationclick", { notification });
@@ -145,6 +149,37 @@ test("the page is given the alert key only once alerts are on, and never the sig
   assert.ok(!JSON.stringify(v).includes(signing));
   run("alerts", "off");
   assert.equal((await open()).alert_key, null);
+});
+
+test("a phone leaves its alert keys once, and the computer keeps them only for a phone on its list", async () => {
+  const home = join(dir, "keys"), run = (...a) => execFileSync(exe, a, { env: { ...process.env, BUDGET_PEEK_HOME: home }, encoding: "utf8" });
+  run("init"); run("alerts", "on"); run("sorting", "on", "--phone");
+  const address = "https://web.push.apple.com/abcdefghijklmnopqrst", kept = new Map(), sent = [];
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const keys = { p256dh: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"), auth: Buffer.alloc(16, 7).toString("base64url") };
+  let sub = null;
+  const c = vm.createContext({ crypto, atob, btoa, TextEncoder, TextDecoder, Uint8Array, AbortSignal, Date, fetch: async (_, o) => { sent.push(o.body); return new Response("{}"); },
+    navigator: { serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }) } }, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  vm.runInContext(readFileSync(join(dir, "out/files/hosted.js"), "utf8"), c);
+  const open = () => { run("seal", "--out", join(home, "out")); c.s = JSON.parse(readFileSync(join(home, "out/files/budget.sealed.json"), "utf8")); c.k = run("key").trim(); return vm.runInContext("unseal(s, k)", c); };
+  c.known = (await open()).alert_phones;
+  const leave = () => vm.runInContext("importKey(k).then((raw) => alertKeys(known, sender(raw, s.salt).send))", c);
+  await leave();
+  assert.equal(sent.length, 0, "alerts are off on this phone");
+  sub = { endpoint: address, toJSON: () => ({ keys }) };
+  await leave(); await leave();
+  assert.equal(sent.length, 1);
+  assert.ok(!sent[0].includes("abcdefghij"));
+  const f = join(home, "in.json"), hand = () => { writeFileSync(f, JSON.stringify(sent)); return run("moves", f); };
+  assert.match(hand(), /not on the list/);
+  run("alerts", "add", address);
+  kept.clear();
+  await leave();
+  assert.match(hand(), /their own words/);
+  c.known = (await open()).alert_phones;
+  kept.clear();
+  await leave();
+  assert.equal(sent.length, 2, "the computer has them");
 });
 
 test("a missed daily update is said at the top, and a normal day says nothing", () => {

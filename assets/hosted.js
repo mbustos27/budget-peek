@@ -63,7 +63,7 @@ function phoneAlert(key) {
   const show = (sub, note = "") => {
     now = sub;
     go.textContent = sub ? "Turn off the phone alert" : "Phone alert";
-    said.textContent = note || (sub ? "On the computer that makes this budget, run peek alerts add with this address:" : "A notification when the bills before the next paycheck are more than what is in the account. It shows no amounts.");
+    said.textContent = note || (sub ? "On the computer that makes this budget, run peek alerts add with this address:" : "A notification when a bill is due or the money falls short. It shows no amounts.");
     out.value = sub ? sub.endpoint : "";
     box.replaceChildren(go, said, ...(sub ? [out, copy] : []));
   };
@@ -83,6 +83,17 @@ function phoneAlert(key) {
   show(null);
   navigator.serviceWorker.ready.then((at) => at.pushManager.getSubscription()).then((s) => { if (s) show(s); }).catch(() => {});
   return box;
+}
+
+/** Leaves this phone's alert keys for the computer, until it has them. With them an alert can say what it is about. */
+async function alertKeys(known, send) {
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  if (!sub || known.includes(sub.endpoint.slice(-16))) return;
+  // The computer collects once a day, so it is not left again each time the page opens.
+  if (Date.now() - Number(localStorage.getItem("alert-keys") || 0) < 20 * 3600 * 1000) return;
+  const { p256dh, auth } = sub.toJSON().keys;
+  await send({ phone: { address: sub.endpoint, p256dh, auth } });
+  localStorage.setItem("alert-keys", String(Date.now()));
 }
 
 /** A passkey is added on Cloudflare's sign-in page, which only a signed-out visitor sees. Signing out touches nothing kept here. */
@@ -274,6 +285,7 @@ globalThis.budgetPeekHosted = ({ $, draw, status, forget }) => {
       if (stays && live) $("more").prepend(passkey());
       // iPhones offer notifications only to a page opened from the Home Screen.
       if (stays && v.alert_key && "PushManager" in globalThis && "Notification" in globalThis) $("more").prepend(phoneAlert(v.alert_key));
+      if (stays && live && v.alert_key && v.phone && "PushManager" in globalThis) alertKeys(v.alert_phones || [], globalThis.budgetPeekSend.send).catch(() => {});
       if (live && missed(v.sealed_at)) status(missed(v.sealed_at));
       if (!live) status(`No connection. These are the numbers from ${at}.`);
       $("main").focus({ preventScroll: true });

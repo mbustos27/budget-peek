@@ -3,7 +3,7 @@
 //! Each change has an id and is used once, so an old one that is handed over again does nothing.
 
 use crate::spend::Rule;
-use crate::{list, prices, seal, sort, spend, store};
+use crate::{list, prices, push, seal, sort, spend, store};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -29,6 +29,9 @@ struct Sent {
     /// A price seen in a store, for something on the list.
     #[serde(default)]
     price: Option<prices::Typed>,
+    /// The keys that let an alert carry words to that phone.
+    #[serde(default)]
+    phone: Option<push::Phone>,
     /// The id of a change to take back.
     #[serde(default)]
     undo: Option<String>,
@@ -105,6 +108,13 @@ pub fn apply(dir: &Path, file: &Path) -> Result<Vec<String>, String> {
             let t = prices::Typed { at: x.at, ..t };
             said.push(match prices::put(dir, t, chrono::Local::now().date_naive()) {
                 Ok(()) => "Shopping list: a store's price changed.".into(),
+                Err(e) => format!("Not changed: {e}"),
+            });
+            continue;
+        }
+        if let Some(p) = x.phone {
+            said.push(match push::learn(dir, p) {
+                Ok(()) => "The phone's alerts can carry their own words now.".into(),
                 Err(e) => format!("Not changed: {e}"),
             });
             continue;

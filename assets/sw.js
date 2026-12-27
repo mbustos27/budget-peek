@@ -10,10 +10,15 @@ let slowUntil = 0;
 self.addEventListener("install", (e) => e.waitUntil(caches.open("budget-peek").then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
-// The alert carries no numbers, so these are the only words it can show.
-self.addEventListener("push", (e) => e.waitUntil(self.registration.showNotification("Budget", {
-  body: "A bill is due by tomorrow, the bills before the next paycheck are more than what is in the account, or a subscription went up. Open to see which.", tag: "budget-short", icon: "/icon-180.png",
-})));
+// An alert brings its own words, encrypted for this device. One without any gets these.
+const WORDS = "A bill is due by tomorrow, the bills before the next paycheck are more than what is in the account, or a subscription went up. Open to see which.";
+self.addEventListener("push", (e) => {
+  let v = null;
+  try { v = e.data && e.data.json(); } catch (_) { /* Not ours: the fixed words. */ }
+  const own = v && typeof v.title === "string" && typeof v.body === "string";
+  const { title, body, tag } = own ? v : { title: "Budget", body: WORDS, tag: "budget" };
+  e.waitUntil(self.registration.showNotification(title, { body, tag: String(tag), renotify: true, icon: "/icon-180.png" }));
+});
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window" }).then((w) => (w.length ? w[0].focus() : self.clients.openWindow("/"))));

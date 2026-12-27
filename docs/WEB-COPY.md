@@ -58,7 +58,7 @@ A passkey replaces the emailed code only. The budget key is still needed once on
 ## A phone alert
 
 One notification the day before a dated bill, one when a subscription costs more than last month, and one when the balance will not cover the bills before the next paycheck,
-once for each. It has the same words for all of them and no amounts, and your computer sends it straight to the phone maker's push service.
+once for each. It says which of the three it is and has no amounts. Your computer sends it straight to the phone maker's push service, encrypted so that only the phone can read it.
 
 1. `peek alerts on`, then seal and upload again.
 2. On an iPhone, add the page to the Home Screen and open it from there. "Remember on this device" has to be on.
@@ -67,3 +67,13 @@ once for each. It has the same words for all of them and no amounts, and your co
 
 `peek alerts send`, after each daily update, sends it when it is due. The button on the phone turns it off there, and
 `peek alerts off` forgets every phone.
+
+The words need the phone's keys. With [sorting from the phone](SORTING.md) on, the page leaves them, encrypted, the first time it is opened after
+the phone was added, and the next update picks them up. Until then the alert has one fixed text for all three.
+
+### Alerts from other programs
+
+`peek alerts tools on` lets other programs use the same phone. `peek alerts tell "Notes" "A note is due"` then shows those words, with "Notes" as the
+title; two alerts with the same title replace each other. The words show on the lock screen, so leave private things out.
+Only the phones on the list at that moment get them: a phone added later gets the budget's alerts until `tools on` is said again.
+`peek alerts tools off` stops them. A tap on any of these alerts opens the budget page.

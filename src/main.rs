@@ -244,6 +244,10 @@ enum AlertsCmd {
         #[arg(long)]
         test: bool,
     },
+    /// Let other programs send alerts to the phones on the list now, or stop them.
+    Tools { to: Switch },
+    /// Send an alert with another program's words. The phone shows them on its lock screen.
+    Tell { title: String, words: String },
 }
 
 #[derive(Clone, Copy, PartialEq, clap::ValueEnum)]
@@ -1336,7 +1340,7 @@ fn run(cmd: Cmd) -> Result<(), String> {
             let list = list::load(&dir)?;
             let prices = prices::load(&dir, &list)?;
             let sets = prices::sets(&dir, &list)?;
-            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "sets": sets, "trip": trip::load(&dir)?.as_ref().map(trip::view), "budget": page(&dir, &b, today)? });
+            let v = serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "sealed_at": chrono::Utc::now().to_rfc3339(), "alert_key": push::public_key(&dir)?, "alert_phones": push::known(&dir)?, "sorts": sorts, "phone": moves::enabled(&dir), "list": list, "prices": prices, "sets": sets, "trip": trip::load(&dir)?.as_ref().map(trip::view), "budget": page(&dir, &b, today)? });
             std::fs::write(out.join("files/budget.sealed.json"), seal::seal(&key, v.to_string().as_bytes())?).map_err(fail)?;
             for (name, body) in seal::files() {
                 std::fs::write(out.join(name), body).map_err(fail)?;
@@ -1361,7 +1365,12 @@ fn run(cmd: Cmd) -> Result<(), String> {
             println!("Sorting from the phone is {to}. The hosted page follows with the next `peek seal` and upload.");
         }
         Cmd::Moves { file } => {
-            let said = moves::apply(&dir, &file)?;
+            let ready = push::tools_ready(&dir);
+            let mut said = moves::apply(&dir, &file)?;
+            // The first one tells the person holding the phone that it works.
+            if !ready && push::tools_ready(&dir) {
+                said.push(push::tell(&dir, "Alerts", "This phone now gets alerts from your tools.").unwrap_or_else(|e| e));
+            }
             println!(
                 "{}",
                 if said.is_empty() {
@@ -1382,6 +1391,8 @@ fn run(cmd: Cmd) -> Result<(), String> {
                 AlertsCmd::Add { address } if push::add(&dir, &address)? =>
                     "Phone added. `peek alerts send --test` sends it one now.".into(),
                 AlertsCmd::Add { .. } => "That phone was added already.".into(),
+                AlertsCmd::Tools { to } => push::tools(&dir, to == Switch::On)?,
+                AlertsCmd::Tell { title, words } => push::tell(&dir, &title, &words)?,
                 AlertsCmd::Show => push::load(&dir)?.map_or(push::OFF.into(), |a| format!("Alerts are on. Phones: {}.", a.phones.len())),
                 AlertsCmd::Send { test } => {
                     let b = store::load(&dir)?.ok_or(none)?;
