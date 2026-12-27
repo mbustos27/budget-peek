@@ -49,7 +49,37 @@ pub fn save(dir: &Path, b: &Budget) -> Result<(), String> {
     write_json(&p, b)
 }
 
-/// Writes beside the file and swaps it in, so a crash never leaves half a file.
+/// Held while a change is read, made and saved, so the window and a command never save over each other.
+/// It lets go when dropped, also when the program is ended.
+pub fn lock(dir: &Path) -> Result<std::fs::File, String> {
+    let p = dir.join("changing.lock");
+    let fail = |e: std::io::Error| format!("{} could not be opened: {e}", p.display());
+    std::fs::create_dir_all(dir).map_err(fail)?;
+    let f = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&p)
+        .map_err(fail)?;
+    for _ in 0..200 {
+        match f.try_lock() {
+            Ok(()) => return Ok(f),
+            Err(std::fs::TryLockError::WouldBlock) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Err(std::fs::TryLockError::Error(e)) => return Err(fail(e)),
+        }
+    }
+    Err("budget-peek is saving another change and has not finished in 10 seconds. Nothing was changed.".into())
+}
+
+/// Writes the whole file to the disk before it takes the old one's place, so a crash or power cut never leaves half a file.
+fn write_through(tmp: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::File::create(tmp)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()
+}
+
+/// Writes beside the file and swaps it in.
 pub fn write_json<T: serde::Serialize>(p: &Path, v: &T) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{} could not be written: {e}", p.display());
     if let Some(dir) = p.parent() {
@@ -57,7 +87,7 @@ pub fn write_json<T: serde::Serialize>(p: &Path, v: &T) -> Result<(), String> {
     }
     let tmp = p.with_extension("json.tmp");
     let text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())? + "\n";
-    std::fs::write(&tmp, text).map_err(fail)?;
+    write_through(&tmp, &text).map_err(fail)?;
     std::fs::rename(&tmp, p).map_err(fail)
 }
 

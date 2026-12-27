@@ -49,6 +49,30 @@ fn shopping(dir: &std::path::Path, to: Option<ListCmd>) -> Result<String, String
         Some(ListCmd::Uncheck { item }) => change(&item, &|x| x.done = false)?,
         Some(ListCmd::Price { item, price }) => change(&item, &|x| x.cents = Some(price).filter(|c| *c != 0))?,
         Some(ListCmd::Remove { item }) => change(&item, &|x| x.gone = true)?,
+        Some(ListCmd::Seen {
+            item,
+            store,
+            price,
+            size,
+            unit,
+        }) => {
+            let today = chrono::Local::now().date_naive();
+            let x = list::find(&all, &item)?;
+            let said = match price {
+                0 => format!("The price of {} at {store} is off.", x.name),
+                _ => format!("{} is {} at {store}.", x.name, money(price)),
+            };
+            let t = prices::Typed {
+                item: x.id,
+                store,
+                cents: Some(price).filter(|c| *c != 0),
+                size,
+                unit,
+                on: today,
+                at: list::now(),
+            };
+            return prices::put(dir, t, today).map(|()| said);
+        }
         Some(ListCmd::Prices { file }) => {
             let n = prices::import(dir, &file, chrono::Local::now().date_naive())?;
             return Ok(format!("Prices loaded for {n} {}.", if n == 1 { "item" } else { "items" }));
@@ -305,6 +329,18 @@ enum ListCmd {
     },
     /// Remove every checked item.
     Clear,
+    /// Keep a price seen in a store today, for the store comparison. 0 takes it off.
+    Seen {
+        item: String,
+        store: String,
+        #[arg(value_parser = parse_money)]
+        price: i64,
+        /// What the price is for, with --unit: 20 for 20 oz.
+        #[arg(long, requires = "unit")]
+        size: Option<f64>,
+        #[arg(long, default_value = "")]
+        unit: String,
+    },
     /// Load what the items cost at different stores, from a JSON file. docs/PRICES.md shows its shape. No store is asked.
     Prices {
         file: std::path::PathBuf,
@@ -410,6 +446,30 @@ enum SpendCmd {
     },
     /// Set the first day of the spending week, such as fri.
     WeekStart { day: chrono::Weekday },
+    /// Put one purchase in another category, as a tap in the window does. The store's name as the window shows it.
+    Move {
+        date: NaiveDate,
+        store: String,
+        #[arg(value_parser = parse_money)]
+        price: i64,
+        category: String,
+        /// Every purchase from this store, not only this one.
+        #[arg(long)]
+        always: bool,
+    },
+    /// Take the last move back.
+    Unmove,
+    /// Put PART of one purchase in another category. A part of 0 puts it back together.
+    Split {
+        date: NaiveDate,
+        store: String,
+        #[arg(value_parser = parse_money)]
+        price: i64,
+        #[arg(value_parser = parse_money)]
+        part: i64,
+        #[arg(default_value = "")]
+        category: String,
+    },
     /// Go back to the purchases and rules before the last change. A second undo goes forward again.
     Undo,
 }
@@ -911,6 +971,7 @@ fn count(n: usize) -> String {
 fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Result<String, String> {
     let mut s = spend::load(dir)?;
     let same = |r: &spend::Rule, t: &str| r.text.eq_ignore_ascii_case(t);
+    let own = || store::load(dir).map(Option::unwrap_or_default);
     let said = match cmd {
         SpendCmd::Import { files, through } => {
             let (mut all, mut said) = (vec![], String::new());
@@ -1125,6 +1186,44 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
             }
             return Ok(h.say());
         }
+        SpendCmd::Move {
+            date,
+            store,
+            price,
+            category,
+            always,
+        } => {
+            let said = format!("{store} on {date} is in {category}.");
+            let m = sort::Move {
+                date,
+                name: store,
+                cents: price,
+                category,
+                always,
+            };
+            return sort::sort(dir, &m, &own()?.covered()).map(|()| said);
+        }
+        SpendCmd::Unmove => return sort::undo(dir).map(|()| "Took the last move back.".into()),
+        SpendCmd::Split {
+            date,
+            store,
+            price,
+            part,
+            category,
+        } => {
+            let said = match part {
+                0 => format!("{store} on {date} is in one piece."),
+                _ => format!("{} of {store} on {date} is in {category}.", money(part)),
+            };
+            let c = sort::Cut {
+                date,
+                name: store,
+                cents: price,
+                part,
+                category,
+            };
+            return sort::split(dir, &c, &own()?.covered()).map(|()| said);
+        }
         SpendCmd::Undo => {
             let old = spend::previous(dir)?;
             let private = |s: &spend::Spending| s.rules.iter().filter(|r| r.private).count();
@@ -1160,6 +1259,24 @@ fn run(cmd: Cmd) -> Result<(), String> {
     let dir = store::data_dir();
     let today = chrono::Local::now().date_naive();
     let none = "There is no budget yet. `peek pay set 700`, with your weekly pay, starts one. `peek init` writes a made-up one.";
+    // Commands that only print, copy or wait for something outside do not hold up the window.
+    let reads = matches!(
+        cmd,
+        Cmd::Ui { .. }
+            | Cmd::Autostart { .. }
+            | Cmd::Path
+            | Cmd::Show { .. }
+            | Cmd::Today { .. }
+            | Cmd::Try { .. }
+            | Cmd::Seal { .. }
+            | Cmd::Backup { .. }
+            | Cmd::Alerts(_)
+            | Cmd::List { to: None }
+            | Cmd::Pot { cmd: None }
+            | Cmd::Season(SeasonCmd::Show)
+            | Cmd::Spend(SpendCmd::Rules | SpendCmd::Guess { save: false, .. })
+    );
+    let _held = if reads { None } else { Some(store::lock(&dir)?) };
     match cmd {
         Cmd::Ui { port, no_open } => return ui::serve(port, !no_open),
         Cmd::Autostart { when } => println!("{}", autostart::set(when == Switch::On)?),

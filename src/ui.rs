@@ -86,6 +86,8 @@ impl App {
     }
 
     fn sort(&self, path: &str, body: &str) -> Result<(), String> {
+        // With no data folder there is nothing to change, and a refused change must not make one.
+        let _held = if self.dir.exists() { Some(store::lock(&self.dir)?) } else { None };
         if path == "/api/list" {
             let c: Listed = serde_json::from_str(body).map_err(|_| "The window sent something this version cannot read.".to_string())?;
             return list::put(&self.dir, c.items, c.at);

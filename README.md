@@ -82,9 +82,10 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek alerts on` | a phone notification, with no amounts, the day before a bill, when the money will not cover the bills before the next paycheck, and when a subscription costs more than last month. Adds a "Phone alert" button to the hosted page; `off` forgets every phone |
 | `peek season set --usual 780 --line 1100` | plan on the usual check, keep the extra in a pot |
 | `peek list add "Dish soap" --price 4.49` | put something on the shopping list; `check`, `price`, `remove` and `clear` change it, `peek list` prints it |
-| `peek list prices FILE` | load what the items cost at different stores; the page puts the lowest per ounce first and shows what a set saves. A price seen in a store can be typed on the page instead ([the file](docs/PRICES.md)) |
+| `peek list prices FILE` | load what the items cost at different stores; the page puts the lowest per ounce first and shows what a set saves. A price seen in a store can be typed on the page instead, or with `peek list seen "Dish soap" "Corner Market" 4.49` ([the file](docs/PRICES.md)) |
 | `peek list trip FILE` | the car, gas price and stores nearby; the page then shows the cheapest whole trip with its gas ([the file](docs/PRICES.md#the-cheapest-trip)) |
 | `peek backup FOLDER` | copy the budget into a new dated folder, on another drive for example |
+| `peek spend move 2027-03-08 "Corner Market" 62.40 Groceries` | put one purchase in another category, or with `--always` every one from that store; `unmove` takes it back, and `split` moves only a part |
 | `peek undo`, `peek spend undo` | put the previous budget, or the previous purchases and rules, back |
 
 `peek help COMMAND` lists every option.
