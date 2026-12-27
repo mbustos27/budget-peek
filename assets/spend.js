@@ -308,10 +308,18 @@ function dayChart(p, s) {
   const place = p.from + p.to, was = S.at && S.at.place === place ? S.at : {};
   if (last < 0) return;
   const fresh = (x) => !!S.since && !!x.seen && x.seen > S.since;
-  const rows = (a, none, when) => capped($("day-list"), a.map((x) => {
-    const tag = [when ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : "", x.of ? `part of ${exact(x.of)}` : ""].filter(Boolean).join(", ");
+  /** A day's name over its purchases, with their total when all of them are here. New ones stand apart, each with its date. */
+  const head = (a, i, all) => {
+    const x = a[i], on = (y) => (y && !fresh(y) ? y.date : "");
+    if (fresh(x) || on(a[i - 1]) === x.date) return null;
+    const here = a.filter((y) => on(y) === x.date && !y.covered), whole = all && here.length > 1 && here.length === p.purchases.filter((y) => y.date === x.date && !y.covered).length;
+    return el("p", { class: "day-head" }, longDay(new Date(x.date + "T12:00:00")), whole ? el("span", { class: "num", text: exact(here.reduce((n, y) => n + y.cents, 0)) }) : null);
+  };
+  const rows = (a, none, when, whole) => capped($("day-list"), a.map((x, i) => {
+    const tag = [when && fresh(x) ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : "", x.of ? `part of ${exact(x.of)}` : ""].filter(Boolean).join(", ");
     const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) })];
-    return sorts() ? el("li", { class: "sortable" }, sorter(x, kids)) : el("li", { class: "buy" }, ...kids);
+    const top = when ? head(a, i, whole) : null;
+    return sorts() ? el("li", { class: "sortable" }, top, sorter(x, kids)) : el("li", { class: "buy" }, top, ...kids);
   }), when ? 3 : 4, none);
   /** Purchases by store or category, in both months the page has. Emptying the box or Escape goes back. */
   const find = $("find");
@@ -349,7 +357,7 @@ function dayChart(p, s) {
     const n = p.purchases.filter(fresh).length;
     $("day-pick").textContent = n ? `Latest purchases, ${n} new since ${day(S.since)}` : "Latest purchases";
     $("day-hint").textContent = "Tap a day to see only that day.";
-    rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true);
+    rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true, true);
     // The search box comes with the whole list, so the short page stays short.
     const more = [...$("day-list").children].map((x) => x.querySelector("button.quiet")).find(Boolean);
     $("find-box").hidden = !open;

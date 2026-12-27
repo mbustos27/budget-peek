@@ -317,7 +317,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .big { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 .25rem; font-variant-numeric: tabular-nums; }
 .diff { font-weight: 600; }
 .diff:empty { display: none; }
-.day-top { margin-top: 0; }
+.day-top { margin-top: 0; min-height: 2.75rem; }
 .card .day-pick { color: var(--text); margin: 0; font-variant-numeric: tabular-nums; }
 .days { touch-action: pan-y; cursor: pointer; border-radius: .5rem; display: flex; align-items: stretch; gap: 2px; height: 8.5rem; margin-top: 1.25rem; }
 .days.week { gap: .4rem; }
@@ -541,6 +541,9 @@ details[open] > summary::after { transform: rotate(90deg); }
 .store { grid-template-columns: minmax(0, 1fr) auto 1.25rem; width: calc(100% + .5rem); margin-right: 0; padding-right: 0; }
 .store::after { width: 1.25rem; height: 1.25rem; } .store .tag { display: block; }
 /* A purchase carries its category's icon, a bill its own, a subscription its first letter, and an arrow where a tap can move it. */
+/* The day over its purchases. */
+.day-head { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .75rem; margin: 0; padding: .65rem 2rem 0 0; color: var(--muted); font-size: .875rem; }
+.buy .day-head { padding: .15rem 0 .1rem; } .rows .day-head .num { font-weight: 400; } #day-list:has(.day-head) li:not(.more):not(:has(.day-head)) { border-top: 0; }
 .rows .chip { grid-row: auto; width: 2.25rem; height: 2.25rem; font-size: 1rem; }
 .rows .chip svg { width: 1.25rem; height: 1.25rem; }
 .rows li.buy:not(.more):not(.muted) { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }

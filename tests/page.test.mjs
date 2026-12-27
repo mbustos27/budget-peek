@@ -260,7 +260,7 @@ test("the spending card lists the newest purchases, one day at a time when a day
   const lines = () => see("day-list").children.filter((x) => !x.hidden).map((x) => x.textContent), s = { through: "2026-12-20" };
   run("period(v[0], v[1])", [p, s]);
   assert.equal(see("day-pick").textContent, "Latest purchases");
-  assert.deepEqual(lines(), ["Grand Theater Sun, Dec 20, Entertainment$25", "Kiosk Sun, Dec 20, Dining out$5", "Diner Sat, Dec 19, Dining out$20", "Cafe Fri, Dec 18, Dining out$10"], "a button for one more row would be as tall as the row");
+  assert.deepEqual(lines(), ["Sun, Dec 20$30Grand Theater Entertainment$25", "Kiosk Dining out$5", "Sat, Dec 19Diner Dining out$20", "Fri, Dec 18Cafe Dining out$10"], "a button for one more row would be as tall as the row");
   assert.equal(see("plan-box").hidden, true);
   const box = see("days"), key = (k) => box.onkeydown({ key: k, preventDefault() {} });
   key("ArrowRight");
@@ -291,7 +291,7 @@ test("purchases that arrived since the last visit are marked, first in the list,
   run("period(v[0], v[1])", [{ label: "This week", from: "2026-12-18", to: "2026-12-24", cents: 0, covered_cents: 0, everyday_cents: 0, days: [0, 0, 0, 0, 0, 0, 0], categories: [], before: null,
     purchases: [buy("2026-12-21", "Diner"), buy("2026-12-19", "Late", "2026-12-21"), buy("2026-12-20", "Old", "2026-12-20")] }, { through: "2026-12-21" }]);
   assert.equal(see("day-pick").textContent, "Latest purchases, 1 new since Dec 20");
-  assert.deepEqual(see("day-list").children.map((x) => x.textContent), ["LLate New Sat, Dec 19$10", "DDiner Mon, Dec 21$10", "OOld Sun, Dec 20$10"]);
+  assert.deepEqual(see("day-list").children.map((x) => x.textContent), ["LLate New Sat, Dec 19$10", "Mon, Dec 21DDiner $10", "Sun, Dec 20OOld $10"]);
 });
 
 test("a purchase is found by store or category, with its total, and Escape goes back", () => {
@@ -300,7 +300,7 @@ test("a purchase is found by store or category, with its total, and Escape goes 
   const s = { through: "2026-12-20", periods: [null, null, month, { from: "2026-11-01", purchases: [buy("2026-11-05", "Ride Eats", 1550, "Dining out")] }] };
   run("period(v[0], v[1])", [month, s]);
   const type = (t) => { see("find").value = t; see("find").oninput(); return [see("day-pick").textContent, see("day-list").children.map((x) => x.textContent)]; };
-  assert.deepEqual(type(" ride "), ["2 purchases, $35.50", ["Ride Eats Sat, Dec 19, Dining out$20", "Ride Eats Thu, Nov 5, Dining out$15.50"]]);
+  assert.deepEqual(type(" ride "), ["2 purchases, $35.50", ["Sat, Dec 19Ride Eats Dining out$20", "Thu, Nov 5Ride Eats Dining out$15.50"]]);
   assert.equal(type("coffee")[0], "1 purchase, $5");
   assert.deepEqual(type("zzz"), ["0 purchases, $0", ["None with that name."]]);
   assert.equal(type("")[0], "Latest purchases");
