@@ -199,6 +199,13 @@ test("each subscription shows once with its last charge, and says what changed",
   assert.doesNotMatch(show([buy("2026-12-02", "News", 500)], [cafe])[1], /no charge/, "too early in the month to tell");
   assert.doesNotMatch(show([buy("2026-12-20", "News", 500)], [buy("2026-11-20", "Cafe", 400, "Coffee")])[1], /no charge/, "November is not all there");
   assert.doesNotMatch(show([buy("2026-12-20", "Store", 500), buy("2026-12-22", "Store", 900)], [cafe, buy("2026-11-20", "Store", 300)])[1], /more/, "several charges are different things");
+  assert.match(show([buy("2026-12-02", "Store", 500), buy("2026-12-22", "Store", 900)], [cafe])[1], /last charge Dec 22, 2 in December/);
+  show([buy("2026-12-20", "Film Club", 1500)], [cafe, buy("2026-11-20", "Film Club", 1500), buy("2026-11-25", "News", 500)]);
+  assert.equal(see("subs-sum").textContent, "$15 so far in December, $20 in November. 1 charged in November has no charge in December yet, $5.");
+  show([buy("2026-12-20", "Film Club", 1500)], [cafe, buy("2026-11-20", "Film Club", 1500)]);
+  assert.equal(see("subs-sum").textContent, "$15 so far in December, $15 in November.");
+  show([buy("2026-12-20", "News", 500)], [buy("2026-11-20", "News", 500)]);
+  assert.equal(see("subs-sum").hidden, true, "November is not all there");
   run("subscriptions(v)", { spending: null });
   assert.equal(see("subs-box").hidden, true);
 });

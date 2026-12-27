@@ -64,6 +64,13 @@ function month(b) {
 }
 
 /** The last charge of each subscription, and what changed, from this month's and last month's purchases. */
+/** The day after a date, which is the first of the next month when the date ends one. */
+function day1(iso) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString("en-CA");
+}
+
 function subscriptions(b) {
   const s = b.spending, by = new Map();
   const sub = (x) => /^subscriptions?$/i.test(x.category) && x.cents > 0;
@@ -78,12 +85,18 @@ function subscriptions(b) {
     const d = old.length === 1 && now.length === 1 ? last.cents - old[0].cents : 0;
     // A charge in the first days of a month can be the one that fell just before last month.
     const fresh = whole && !old.length && Number(last.date.slice(8)) > 3;
-    return { last, up: d > 0 || fresh, note: d ? `${exact(Math.abs(d))} ${d > 0 ? "more" : "less"} than in ${month}` : fresh ? `no charge in ${month}` : "" };
+    return { last, times: (now.length ? now : old).length, due: !now.length, up: d > 0 || fresh, note: d ? `${exact(Math.abs(d))} ${d > 0 ? "more" : "less"} than in ${month}` : fresh ? `no charge in ${month}` : "" };
   }).sort((x, y) => y.last.cents - x.last.cents);
   const changed = rows.filter((x) => x.up).length;
   $("subs-box").hidden = !rows.length;
+  // Two months are only told apart when all of the last one is here.
+  $("subs-sum").hidden = !whole || !rows.length;
+  if (whole) {
+    const sum = (p) => p.purchases.filter((x) => /^subscriptions?$/i.test(x.category)).reduce((n, x) => n + x.cents, 0), here = monthName(day1(before.to)), due = rows.filter((x) => x.due);
+    $("subs-sum").textContent = `${exact(sum(s.periods[2]))} so far in ${here}, ${exact(sum(before))} in ${month}.${due.length ? ` ${due.length} charged in ${month} ${due.length === 1 ? "has" : "have"} no charge in ${here} yet, ${exact(due.reduce((n, x) => n + x.last.cents, 0))}.` : ""}`;
+  }
   fold($("subs-h"), "Subscriptions", `${rows.length}, ${changed ? "" : "last charges "}${dollars(rows.reduce((n, x) => n + x.last.cents, 0))}${changed ? `, ${changed} new or higher` : ""}`);
-  $("subs").replaceChildren(...rows.map(({ last: x, note, up }) => el("li", { class: "buy" }, el("span", { class: "chip", "aria-hidden": "true", text: calm(x.name).slice(0, 1) }), el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: `last charge ${day(x.date)}` }),
+  $("subs").replaceChildren(...rows.map(({ last: x, times, note, up }) => el("li", { class: "buy" }, el("span", { class: "chip", "aria-hidden": "true", text: calm(x.name).slice(0, 1) }), el("span", {}, calm(x.name), " ", el("span", { class: "tag", text: `last charge ${day(x.date)}${times > 1 ? `, ${times} in ${monthName(x.date)}` : ""}` }),
     note ? el("span", { class: "tag line" + (up ? " up" : ""), text: note }) : null), el("span", { class: "num", text: exact(x.cents) }))));
 }
 
