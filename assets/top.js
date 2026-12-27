@@ -68,6 +68,10 @@ function hero(b) {
     $("meter-spent").textContent = `${exact(spent)} ${price ? "with this" : "spent"}`;
     $("meter-of").textContent = `of ${floor(start)}`;
   }
+  // The line stands at the last loaded day. On the week's last day it would be at the end of the bar.
+  const dayNo = w ? Math.round((new Date(b.spending.through + "T12:00:00") - new Date(b.spending.periods[0].from + "T12:00:00")) / 864e5) + 1 : 0, marked = dayNo > 0 && dayNo < 7;
+  $("week-mark").hidden = !marked;
+  $("week-mark").style.setProperty("--at", dayNo / 7);
   // The last day has the week's own number, and an over week has nothing to share out.
   const end = w && b.spending.periods[0].to, days = w ? Math.round((new Date(end + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5) + 1 : 0;
   $("per-day").hidden = !(left >= 100 && days > 1);
@@ -76,7 +80,7 @@ function hero(b) {
   $("next-week").hidden = !(w && (over || days <= 2));
   $("next-week").textContent = $("next-week").hidden ? "" : `The next week starts ${nextWeek(b)} with ${b.week.next_known ? "" : "about "}${floor(b.week.next_left_cents)}`;
   $("how-text").textContent = source(b, !!w);
-  $("left-sub").textContent = (w ? `Purchases through ${day(b.spending.through)}.` : b.spending ? `No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
+  $("left-sub").textContent = (w ? `Purchases through ${day(b.spending.through)}${marked ? `, day ${dayNo} of 7. The line on the bar marks it` : ""}.` : b.spending ? `No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
   if (w) $("try-out").textContent = tryText(b, w);

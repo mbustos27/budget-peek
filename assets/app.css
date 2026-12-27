@@ -552,9 +552,9 @@ details[open] > summary::after { transform: rotate(90deg); }
 @container (max-width: 15rem) { .rows .chip { display: none; } .rows li.buy:not(.more):not(.muted) { grid-template-columns: minmax(0, 1fr) auto; } .sortable summary { grid-template-columns: minmax(0, 1fr) auto 1.25rem; } .sorter { padding-left: 0; } }
 #month-meter { margin: .5rem 0; } #month-meter .meter { height: .625rem; }
 #month-meter .over { color: var(--bad); }
-#month-meter .meter { position: relative; overflow: visible; }
-#month-mark { position: absolute; top: -.25rem; bottom: -.25rem; left: calc(var(--at) * 100%); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--card); }
-#month-mark[hidden] { display: none; }
+#meter .meter, #month-meter .meter { position: relative; overflow: visible; }
+#week-mark, #month-mark { position: absolute; top: -.25rem; bottom: -.25rem; left: calc(var(--at) * 100%); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--card); }
+#week-mark[hidden], #month-mark[hidden] { display: none; }
 
 /* The shopping list */
 .list-add { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem auto; gap: .5rem; margin: .75rem 0 .25rem; }

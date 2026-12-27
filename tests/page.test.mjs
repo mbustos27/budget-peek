@@ -135,6 +135,16 @@ test("days still to come show the bills and the pay that fall on them", () => {
   assert.equal(see("day-ahead").hidden, true, "nothing is left to come in a week that is over");
 });
 
+test("the week's bar has a line at the last loaded day, except on the week's last day", () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const at = (through) => {
+    run("hero(v)", { week: { left_cents: 60000, next_left_cents: 60000 }, spending: { through, periods: [{ from: "2026-12-14", to: "2026-12-20", everyday_cents: 10000, purchases: [], days: [] }] } });
+    return [see("week-mark").hidden, see("left-sub").textContent];
+  };
+  assert.deepEqual(at("2026-12-17"), [false, "Purchases through Dec 17, day 4 of 7. The line on the bar marks it."]);
+  assert.deepEqual(at("2026-12-20"), [true, "Purchases through Dec 20."]);
+});
+
 test("a year of months opens to categories, and says which month is not loaded", () => {
   const { run, see } = page("2026-12-20T09:00:00"), p = (label, from, to, cents, categories = []) => ({ label, from, to, everyday_cents: cents, categories, purchases: [{}] });
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });
