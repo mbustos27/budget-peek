@@ -72,6 +72,7 @@ your own budget, and `peek autostart on` has the page ready whenever you sign in
 | `peek show` | the same numbers as text |
 | `peek today` | the bills due in the next 7 days, without amounts; `--json` for a launcher |
 | `peek spend import FILE FILE ...` | load bank files |
+| `peek spend paid FILE --through DATE` | add up the pay of earlier months, to stand beside their spending |
 | `peek spend months FILE ... --through DATE` | add up earlier months for "Month by month", without keeping their purchases |
 | `peek pay add 2027-01-08 700` | add a paycheck; `--weeks 2` when it covers two |
 | `peek line set phone --amount 45 --due 2027-03-08` | add or change a bill |

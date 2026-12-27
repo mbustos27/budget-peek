@@ -103,6 +103,10 @@ test("a year of months opens to categories, and says which month is not loaded",
   assert.equal(see("months-box").hidden, false);
   const many = { ...old("2026-09-01", 100), categories: ["A", "B", "C", "D", "E", "F", "G"].map((c, i) => [c, 700 - i * 100]).concat([["Car", -5000]]) };
   assert.match(show([many])[3], /G\$1Carmoney back\$50Show 3 more$/, "every category is there, and the button counts the rest");
+  run("byMonth(v)", { through: "2026-12-20", periods, older: [old("2026-10-01", 10000)], paid: { "2026-12-01": 45000 } });
+  assert.match(see("months").children[0].textContent, /^Dec 2026\$90[^P]*month so far\.Pay\$450Coffee/);
+  assert.doesNotMatch(see("months").children[1].textContent, /Pay/, "a month without known pay says nothing");
+  assert.match(see("months-usual").textContent, /The thin bar is pay\.$/);
   show([]);
   assert.equal(see("months-box").hidden, true, "two months are on the buttons already");
 });

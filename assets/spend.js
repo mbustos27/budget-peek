@@ -65,9 +65,9 @@ function byMonth(s) {
   const all = [...(s.older || []), ...near].reverse(), full = all.filter((m) => !m.part);
   $("months-box").hidden = all.length < 3;
   if (all.length < 3) return;
-  const most = Math.max(1, ...all.map((m) => m.everyday_cents)), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const paid = s.paid || {}, some = all.some((m) => paid[m.from] !== undefined), most = Math.max(1, ...all.map((m) => Math.max(m.everyday_cents, paid[m.from] || 0))), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const usual = full.reduce((n, m) => n + m.everyday_cents, 0) / full.length;
-  $("months-usual").textContent = `Everyday spending: ${dollars(usual)} in an average month, over ${full.length} full months. The line on each bar marks it.`;
+  $("months-usual").textContent = `Everyday spending: ${dollars(usual)} in an average month, over ${full.length} full months. The line on each bar marks it.${some ? " The thin bar is pay." : ""}`;
   box.style.setProperty("--usual", usual / most);
   const off = (m) => { const n = Math.round(m.everyday_cents / 100) - Math.round(usual / 100); return !n ? "The same as the average month." : `${dollars(Math.abs(n) * 100)} ${n > 0 ? "above" : "below"} the average month${m.part ? " so far" : ""}.`; };
   const rows = [];
@@ -77,9 +77,10 @@ function byMonth(s) {
       d.setMonth(d.getMonth() - 1);
       rows.push(el("li", { class: "muted none", text: `${name({ from: d.toLocaleDateString("en-CA") })}: no purchases loaded` }));
     }
-    const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}` },
-      el("span", { text: name(m) }), el("i", { "aria-hidden": "true" }, el("i", { class: m.part ? "part" : "", vars: { "--h": Math.max(0, m.everyday_cents) / most } })), el("b", { class: "num", text: dollars(m.everyday_cents) })),
+    const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}${paid[m.from] === undefined ? "" : `, ${dollars(paid[m.from])} pay`}` },
+      el("span", { text: name(m) }), el("i", { "aria-hidden": "true" }, el("i", { class: m.part ? "part" : "", vars: { "--h": Math.max(0, m.everyday_cents) / most } }), paid[m.from] === undefined ? null : el("i", { class: "paid", vars: { "--h": paid[m.from] / most } })), el("b", { class: "num", text: dollars(m.everyday_cents) })),
     el("p", { class: "muted", text: off(m) }),
+    paid[m.from] === undefined ? null : el("p", { class: "paid" }, el("span", { text: "Pay" }), el("span", { class: "num", text: dollars(paid[m.from]) })),
     capped(el("ul"), m.categories.filter((c) => c[1]).map(([c, cents]) => el("li", {}, el("span", { text: c }), cents < 0 ? el("span", { class: "tag", text: "money back" }) : null, el("span", { class: "num", text: dollars(Math.abs(cents)) }))), 5, "No everyday purchases."));
     d.open = was.has(d.id);
     rows.push(el("li", {}, d));

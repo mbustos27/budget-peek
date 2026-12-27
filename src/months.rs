@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const FILE: &str = "months.json";
+const PAID: &str = "pay-months.json";
 /// With this month and last month, a year.
 const OLDER: u32 = 10;
 
@@ -19,6 +20,15 @@ pub struct Saved {
     /// How many purchases it was added up from.
     pub count: usize,
     pub categories: BTreeMap<String, i64>,
+}
+
+/// What was paid in one month, and in how many checks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Paid {
+    pub from: NaiveDate,
+    pub count: usize,
+    pub cents: i64,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -35,6 +45,52 @@ pub fn load(dir: &Path) -> Result<Vec<Saved>, String> {
 
 pub fn save(dir: &Path, all: &[Saved]) -> Result<(), String> {
     crate::store::write_json(&dir.join(FILE), &all)
+}
+
+pub fn load_paid(dir: &Path) -> Result<Vec<Paid>, String> {
+    Ok(crate::store::read_json(&dir.join(PAID))?.unwrap_or_default())
+}
+
+pub fn save_paid(dir: &Path, all: &[Paid]) -> Result<(), String> {
+    crate::store::write_json(&dir.join(PAID), &all)
+}
+
+/// Adds up the pay of each month that is over by `through`. As in `add`, a file with fewer checks changes nothing.
+pub fn add_paid(all: &mut Vec<Paid>, checks: &[(NaiveDate, i64)], through: NaiveDate) -> usize {
+    let mut by: BTreeMap<NaiveDate, (usize, i64)> = BTreeMap::new();
+    for (d, cents) in checks {
+        let m = by.entry(first_day(*d)).or_default();
+        *m = (m.0 + 1, m.1 + cents);
+    }
+    let mut n = 0;
+    for (from, (count, cents)) in by.into_iter().filter(|x| last_day(x.0) <= through) {
+        if all.iter().any(|p| p.from == from && p.count > count) {
+            continue;
+        }
+        all.retain(|p| p.from != from);
+        all.push(Paid { from, count, cents });
+        n += 1;
+    }
+    all.sort_by_key(|p| p.from);
+    n
+}
+
+/// Pay by month for the last year. The budget's own paychecks fill in the months they cover from the start.
+pub fn paid(all: &[Paid], checks: &[(NaiveDate, i64)], today: NaiveDate) -> BTreeMap<NaiveDate, i64> {
+    let this = first_day(today);
+    let first = checks.iter().map(|c| c.0).min();
+    (0..2 + OLDER)
+        .map(|n| this - Months::new(n))
+        .filter_map(|m| {
+            let saved = all.iter().find(|p| p.from == m).map(|p| p.cents);
+            let own = || {
+                first
+                    .is_some_and(|f| whole_from(f, m))
+                    .then(|| checks.iter().filter(|c| first_day(c.0) == m && c.0 <= today).map(|c| c.1).sum())
+            };
+            Some((m, saved.or_else(own)?))
+        })
+        .collect()
 }
 
 fn first_day(d: NaiveDate) -> NaiveDate {
@@ -127,6 +183,26 @@ mod tests {
         crate::spend::read(&format!("Date,Merchant,Category,Amount\n{text}"))
             .unwrap()
             .purchases
+    }
+
+    #[test]
+    fn pay_comes_from_the_file_and_then_from_the_budget() {
+        let mut all = vec![];
+        let file = [(d("2026-11-06"), 500), (d("2026-11-13"), 600), (d("2026-12-04"), 700)];
+        assert_eq!(add_paid(&mut all, &file, d("2026-12-20")), 1, "December is not over");
+        assert_eq!(add_paid(&mut all, &file[..1], d("2026-12-20")), 0, "part of November");
+        let own = [(d("2026-12-04"), 700), (d("2027-01-08"), 800), (d("2027-01-29"), 900)];
+        let all = paid(&all, &own, d("2027-01-10"));
+        let see: Vec<_> = all.into_iter().map(|(m, c)| (m.to_string(), c)).collect();
+        assert_eq!(
+            see,
+            [("2026-11-01".into(), 1_100), ("2026-12-01".into(), 700), ("2027-01-01".into(), 800)],
+            "a check that has not come is not pay"
+        );
+        assert!(
+            paid(&[], &own[1..], d("2026-12-20")).is_empty(),
+            "nothing is known before the first check"
+        );
     }
 
     #[test]

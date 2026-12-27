@@ -229,7 +229,11 @@ const MAX_PAYMENTS: usize = 60;
 /// The whole page: the budget, and what was spent.
 pub fn page(b: &Budget, s: &Spending, today: NaiveDate) -> View {
     let v = view(b, today);
-    let spending = s.view(today, &b.covered());
+    let mut spending = s.view(today, &b.covered());
+    if let Some(x) = &mut spending {
+        let checks: Vec<_> = b.pay.history.iter().map(|p| (p.date, p.cents)).collect();
+        x.paid = crate::months::paid(&s.paid, &checks, today);
+    }
     let sp = s;
     let week = spending.as_ref().map(|s| {
         let plan = |from: NaiveDate| {

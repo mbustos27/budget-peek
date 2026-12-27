@@ -25,6 +25,9 @@ pub struct Spending {
     /// Totals of earlier months, kept in months.json.
     #[serde(skip)]
     pub months: Vec<crate::months::Saved>,
+    /// Pay of earlier months, kept in pay-months.json.
+    #[serde(skip)]
+    pub paid: Vec<crate::months::Paid>,
 }
 
 /// One purchase counted in two categories: `part` of it in `category`, and the rest where the rules put it.
@@ -48,6 +51,7 @@ impl Default for Spending {
             purchases: vec![],
             splits: vec![],
             months: vec![],
+            paid: vec![],
         }
     }
 }
@@ -92,6 +96,8 @@ pub struct SpendView {
     pub weeks: Vec<Period>,
     /// Up to 10 months before last month, oldest first.
     pub older: Vec<crate::months::Month>,
+    /// Pay by month, where it is known. Filled in with the budget's paychecks.
+    pub paid: BTreeMap<NaiveDate, i64>,
 }
 
 impl SpendView {
@@ -245,6 +251,7 @@ impl Spending {
             .collect();
         Some(SpendView {
             weeks,
+            paid: BTreeMap::new(),
             older: crate::months::older(self, today, covered),
             through: self.through,
             periods: spans
@@ -504,6 +511,7 @@ pub fn load(dir: &Path) -> Result<Spending, String> {
     let mut s: Spending = crate::store::read_json(&dir.join("spending.json"))?.unwrap_or_default();
     s.splits = crate::store::read_json(&dir.join("splits.json"))?.unwrap_or_default();
     s.months = crate::months::load(dir)?;
+    s.paid = crate::months::load_paid(dir)?;
     Ok(s)
 }
 
@@ -528,6 +536,7 @@ pub fn save(dir: &Path, s: &Spending) -> Result<(), String> {
         Spending {
             splits: s.splits.clone(),
             months: s.months.clone(),
+            paid: s.paid.clone(),
             ..old
         } == *s
     };

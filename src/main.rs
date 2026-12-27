@@ -348,6 +348,14 @@ enum SpendCmd {
         #[arg(long)]
         through: NaiveDate,
     },
+    /// Add up the pay of earlier months, for "Month by month". FILE is a CSV with date, merchant and amount, a line
+    /// for each check.
+    Paid {
+        file: std::path::PathBuf,
+        /// The last day the file covers.
+        #[arg(long)]
+        through: NaiveDate,
+    },
     /// Put merchants whose name contains TEXT in CATEGORY. The longest matching text wins.
     Rule {
         text: String,
@@ -970,6 +978,14 @@ fn spend_change(dir: &std::path::Path, cmd: SpendCmd, today: NaiveDate) -> Resul
                 ),
                 _ => "No whole month in the files that is not here already.".into(),
             });
+        }
+        SpendCmd::Paid { file, through } => {
+            let bytes = std::fs::read(&file).map_err(|e| format!("{} could not be read: {e}", file.display()))?;
+            let f = spend::read(&bank::decode(&bytes)).map_err(|e| format!("{}: {e}", file.display()))?;
+            let checks: Vec<_> = f.purchases.iter().map(|p| (p.date, p.cents)).collect();
+            let n = months::add_paid(&mut s.paid, &checks, through);
+            months::save_paid(dir, &s.paid)?;
+            return Ok(format!("Pay added up for {n} month{}.", if n == 1 { "" } else { "s" }));
         }
         SpendCmd::Ignore { text } => {
             if text.trim().is_empty() {
