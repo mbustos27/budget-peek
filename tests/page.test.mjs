@@ -89,8 +89,8 @@ test("a year of months opens to categories, and says which month is not loaded",
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), old = (from, cents) => ({ from, everyday_cents: cents, categories: [["Fuel", cents]] });
   const periods = [p("Last month", "2026-11-01", "2026-11-30", 30000), p("This month", "2026-12-01", "2026-12-31", 9000, [cat("Coffee", 9000), cat("Rent", 80000, true)])];
   const show = (older) => { run("byMonth(v)", { through: "2026-12-20", periods, older }); return see("months").children.map((x) => x.textContent); };
-  assert.deepEqual(show([old("2026-08-01", 10000), old("2026-09-01", 20000)]), ["Dec 2026$90Coffee$90", "Nov 2026$300", "Oct 2026: no purchases loaded", "Sep 2026$200Fuel$200", "Aug 2026$100Fuel$100"]);
-  assert.equal(see("months-usual").textContent, "Everyday spending: $200 in an average month, over 3 full months.", "without the running month or the missing one");
+  assert.deepEqual(show([old("2026-08-01", 10000), old("2026-09-01", 20000)]), ["Dec 2026$90$110 below the average month so far.Coffee$90", "Nov 2026$300$100 above the average month.", "Oct 2026: no purchases loaded", "Sep 2026$200The same as the average month.Fuel$200", "Aug 2026$100$100 below the average month.Fuel$100"]);
+  assert.equal(see("months-usual").textContent, "Everyday spending: $200 in an average month, over 3 full months. The line on each bar marks it.", "without the running month or the missing one");
   assert.equal(see("months-box").hidden, false);
   show([]);
   assert.equal(see("months-box").hidden, true, "two months are on the buttons already");

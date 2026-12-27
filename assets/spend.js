@@ -66,7 +66,10 @@ function byMonth(s) {
   $("months-box").hidden = all.length < 3;
   if (all.length < 3) return;
   const most = Math.max(1, ...all.map((m) => m.everyday_cents)), name = (m) => new Date(m.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
-  $("months-usual").textContent = `Everyday spending: ${dollars(full.reduce((n, m) => n + m.everyday_cents, 0) / full.length)} in an average month, over ${full.length} full months.`;
+  const usual = full.reduce((n, m) => n + m.everyday_cents, 0) / full.length;
+  $("months-usual").textContent = `Everyday spending: ${dollars(usual)} in an average month, over ${full.length} full months. The line on each bar marks it.`;
+  box.style.setProperty("--usual", usual / most);
+  const off = (m) => { const n = Math.round(m.everyday_cents / 100) - Math.round(usual / 100); return !n ? "The same as the average month." : `${dollars(Math.abs(n) * 100)} ${n > 0 ? "above" : "below"} the average month${m.part ? " so far" : ""}.`; };
   const rows = [];
   all.forEach((m, i) => {
     // A month between two others can be missing.
@@ -75,8 +78,8 @@ function byMonth(s) {
       rows.push(el("li", { class: "muted none", text: `${name({ from: d.toLocaleDateString("en-CA") })}: no purchases loaded` }));
     }
     const d = el("details", { id: "month-" + m.from }, el("summary", { "aria-label": `${name(m)}: ${dollars(m.everyday_cents)}${m.part ? " so far" : ""}` },
-      el("span", { text: name(m) }), el("i", { class: m.part ? "part" : "", "aria-hidden": "true", vars: { "--h": Math.max(0, m.everyday_cents) / most } }), el("b", { class: "num", text: dollars(m.everyday_cents) })),
-    el("ul", {}, ...m.categories.map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
+      el("span", { text: name(m) }), el("i", { "aria-hidden": "true" }, el("i", { class: m.part ? "part" : "", vars: { "--h": Math.max(0, m.everyday_cents) / most } })), el("b", { class: "num", text: dollars(m.everyday_cents) })),
+    el("ul", {}, el("li", { class: "muted", text: off(m) }), ...m.categories.map(([c, cents]) => el("li", {}, el("span", { text: c }), el("span", { class: "num", text: dollars(cents) })))));
     d.open = was.has(d.id);
     rows.push(el("li", {}, d));
   });
