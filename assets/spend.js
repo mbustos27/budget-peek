@@ -276,6 +276,9 @@ function halves(x, now, close) {
 }
 
 /** One bar per day. A tap, a drag or the arrow keys pick a day, and its purchases show under the bars. */
+/** On a wide screen a month's calendar is far taller than three purchases or five categories, so more of both fit beside it. */
+const roomy = (p) => p.days.length > 7 && innerWidth >= 67.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+
 function dayChart(p, s) {
   const box = $("days"), week = p.days.length === 7;
   // The running week has a line at an even share of what it started with.
@@ -324,7 +327,7 @@ function dayChart(p, s) {
     const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) })];
     const top = when ? head(a, i, whole) : null;
     return sorts() ? el("li", { class: "sortable" }, top, sorter(x, kids)) : el("li", { class: "buy" }, top, ...kids);
-  }), when ? 3 : 4, none);
+  }), !when ? 4 : roomy(p) ? 6 : 3, none);
   /** Purchases by store or category, in both months the page has. Emptying the box or Escape goes back. */
   const find = $("find");
   const search = () => {
@@ -533,7 +536,7 @@ function period(p, s) {
     d.open = S.open.has(c.name);
     d.addEventListener("toggle", () => { if (d.open) S.open.add(c.name); else S.open.delete(c.name); });
     return el("li", {}, d);
-  }), 5, "No purchases.");
+  }), roomy(p) ? 8 : 5, "No purchases.");
   // Each category's bar starts at the length it had before.
   const bars = [...$("cats").querySelectorAll("summary")].map((x) => [x.querySelector(".cat-name").textContent, x.querySelector(".track i")]);
   const to = {};

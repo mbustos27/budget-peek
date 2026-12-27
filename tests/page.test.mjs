@@ -18,7 +18,7 @@ class Node_ {
 function page(now = "2026-12-24T18:00:00", store = {}) {
   const at = {}, root = new Node_(), byId = (id) => (at[id] ??= new Node_());
   class Clock extends Date { constructor(...a) { super(...(a.length ? a : [now])); } }
-  const c = vm.createContext({ Intl, Date: Clock, document: { getElementById: byId, createElement: () => new Node_(), createElementNS: () => new Node_(), documentElement: root, querySelector: byId, addEventListener() {} }, cancelAnimationFrame() {}, setTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
+  const c = vm.createContext({ Intl, Date: Clock, document: { getElementById: byId, createElement: () => new Node_(), createElementNS: () => new Node_(), documentElement: root, querySelector: byId, addEventListener() {} }, cancelAnimationFrame() {}, setTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: true }), innerWidth: 390, getComputedStyle: () => ({ fontSize: "16px" }), localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } });
   for (const f of ["base", "top", "spend", "list", "trip", "app"]) vm.runInContext(readFileSync(join(import.meta.dirname, `../assets/${f}.js`), "utf8"), c);
   return { run: (code, v) => { c.v = v; return vm.runInContext(code, c); }, see: byId, root };
 }
@@ -165,6 +165,17 @@ test("a month says how many days had no spending and which had the most", () => 
   assert.equal(say("2026-12-01", "2026-12-31", month, "2026-12-02"), "", "too early to sum up");
   assert.equal(say("2026-12-01", "2026-12-31", Array(31).fill(0), "2026-12-20"), "");
   assert.equal(say("2026-12-14", "2026-12-20", [100, 0, 0, 0, 0, 0, 0], "2026-12-20"), "", "a week has bars with amounts");
+});
+
+test("a month on a wide screen shows more purchases and categories", () => {
+  const { run, see } = page("2026-12-20T09:00:00");
+  const shown = (px, n) => {
+    const p = { label: "This month", from: "2026-12-01", to: "2026-12-31", cents: 0, covered_cents: 0, everyday_cents: 0, days: Array(n).fill(0), before: null,
+      purchases: Array.from({ length: 12 }, (_, i) => ({ date: "2026-12-10", name: `Store ${i}`, cents: 100, category: "Fuel", covered: false })), categories: Array.from({ length: 12 }, (_, i) => ({ name: `C${i}`, cents: 100, merchants: [] })) };
+    run("innerWidth = v[1]; period(v[0], v[2])", [p, px, { through: "2026-12-20", periods: [p, p, p, p], weeks: [] }]);
+    return ["day-list", "cats"].map((id) => see(id).children.filter((x) => !x.hidden && x.className !== "more").length);
+  };
+  assert.deepEqual([shown(390, 31), shown(1200, 31), shown(1200, 7)], [[3, 5], [6, 8], [3, 5]], "a week is short, so its lists stay short");
 });
 
 test("a year of months opens to categories, and says which month is not loaded", () => {
