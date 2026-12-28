@@ -163,6 +163,7 @@ test("a month says how many days had no spending and which had the most", () => 
   month[1] = 1800; month[3] = 12360; month[4] = -500;
   assert.equal(say("2026-12-01", "2026-12-31", month, "2026-12-06"), "3 of 6 days had no everyday spending. The most was $124 on Fri, Dec 4.", "days still to come do not count");
   assert.equal(say("2026-12-01", "2026-12-31", month, "2026-12-02"), "", "too early to sum up");
+  assert.equal(say("2026-12-01", "2026-12-31", [900, 1800, 700, ...Array(28).fill(0)], "2026-12-03"), "All 3 days had everyday spending. The most was $18 on Wed, Dec 2.");
   assert.equal(say("2026-12-01", "2026-12-31", Array(31).fill(0), "2026-12-20"), "");
   assert.equal(say("2026-12-14", "2026-12-20", [100, 0, 0, 0, 0, 0, 0], "2026-12-20"), "", "a week has bars with amounts");
 });

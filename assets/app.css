@@ -158,6 +158,11 @@ button:disabled { opacity: .7; cursor: default; }
 
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 #out { display: grid; gap: 1rem; }
+/* In the first week of a month there can be two recaps. They share a row when there is room. */
+@media (min-width: 56rem) {
+  #out:has(> #recap:not([hidden]) + #recap-month:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #out:has(> #recap:not([hidden]) + #recap-month:not([hidden])) > :not(#recap, #recap-month) { grid-column: 1 / -1; }
+}
 .hero-row, .side { display: grid; gap: 1rem; }
 .side { align-content: start; min-width: 0; }
 .hero-row { grid-template-columns: minmax(0, 1fr); }

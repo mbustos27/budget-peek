@@ -306,7 +306,7 @@ function dayChart(p, s) {
   // A month in one line. With a day or two behind it, there is nothing to sum up yet.
   const gone = days.slice(0, last + 1), free = gone.filter((x) => !x.cents).length, big = gone.reduce((a, x) => (x.cents > a.cents ? x : a), { cents: 0 });
   $("day-facts").hidden = week || last < 2 || !big.cents;
-  $("day-facts").textContent = $("day-facts").hidden ? "" : `${free} of ${gone.length} days had no everyday spending. The most was ${dollars(big.cents)} on ${longDay(big.d)}.`;
+  $("day-facts").textContent = $("day-facts").hidden ? "" : `${free ? `${free} of ${gone.length} days had no everyday spending.` : `All ${gone.length} days had everyday spending.`} The most was ${dollars(big.cents)} on ${longDay(big.d)}.`;
   $("day-ahead").hidden = !due.length || last < 0;
   $("day-ahead").textContent = due.length ? `Still to come: ${some.join("; ")}${due.length > 3 ? `; and ${due.length - 3} more` : ""}.` : "";
   $("day-pick").hidden = box.hidden = last < 0;
