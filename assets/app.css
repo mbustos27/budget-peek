@@ -241,8 +241,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .card-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.5rem; margin: .5rem 0 0; }
 .recap dt { color: var(--muted); font-size: .875rem; }
-.recap dd { margin: 0; } .recap b { font-size: 1.25rem; margin-right: .5rem; }
-@media (max-width: 34rem) { .recap { gap: .6rem; } .recap div { display: grid; grid-template-columns: auto minmax(min-content, 1fr); align-items: baseline; gap: .75rem; } .recap dd { text-align: right; } .recap b { display: block; margin: 0; font-size: 1.125rem; } }
+.recap dd { margin: 0; } .recap b { display: block; font-size: 1.25rem; }
+@media (max-width: 34rem) { .recap { gap: .6rem; } .recap div { display: grid; grid-template-columns: auto minmax(min-content, 1fr); align-items: baseline; gap: .75rem; } .recap dd { text-align: right; } .recap b { font-size: 1.125rem; } }
 #pot-empty { margin: .75rem 0 0; }
 #pot .big { margin-top: .5rem; }
 .sun { transform: translateY(var(--sun, 0)); }
