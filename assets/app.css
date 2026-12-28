@@ -270,7 +270,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .fold { margin-top: .75rem; border-top: 1px solid var(--border); } .fold + .fold { margin-top: 0; } .fold > :last-child { margin-bottom: .5rem; }
 .rows .num { font-weight: 600; }
 .soon li:not(.more):not(.muted) { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
-.soon .pay { color: var(--ok); }
+.soon .pay, .rows .pay { color: var(--ok); }
 /* A leaf from a calendar. Payday's is green. */
 .tile { display: grid; justify-items: center; align-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--r-control); background: var(--chip); color: var(--text); font-size: .6875rem; line-height: 1.15; }
 .tile b { font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -349,7 +349,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .days:not(.week) .day { position: relative; grid-column-start: var(--col); height: 2.9rem; padding: .2rem .1rem; flex-direction: column-reverse; justify-content: space-between; border-radius: .5rem; overflow: hidden; background: var(--surface-2); color: var(--text); }
 .days:not(.week) .day i { position: absolute; inset: 0; width: auto; max-width: none; min-height: 0; height: auto; border: 0; border-radius: inherit; background: var(--accent); opacity: var(--shade); transition: none; }
 .days:not(.week) .day b, .days:not(.week) .day span { position: relative; z-index: 1; font-size: .75rem; line-height: 1.15rem; height: auto; }
-.days:not(.week) .day.on { box-shadow: 0 0 0 2px var(--text); }
+.days:not(.week) .day.on, .days:not(.week) .day.later.on:has(b:not(:empty)) { box-shadow: 0 0 0 2px var(--text); }
 .days:not(.week) .day.later { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
 /* The numbers and the calendar, then that day's purchases, then the categories: one under the other on a phone, side by side when there is room. */
 .spend-cols { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: minmax(0, 1fr); }

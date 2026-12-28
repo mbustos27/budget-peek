@@ -295,6 +295,13 @@ function halves(x, now, close) {
 /** On a wide screen a month's calendar is far taller than three purchases or five categories, so more of both fit beside it. */
 const roomy = (p) => p.days.length > 7 && innerWidth >= 67.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
 
+/** A bill or the paycheck on a day still to come. */
+function due1(u) {
+  const b = S.view.budget, how = u.pay ? (b.season ? "the usual amount" : "the average amount") : "bill";
+  return el("li", { class: "buy" }, el("span", { class: "chip", "aria-hidden": "true" }, u.pay ? icon("cash") : billIcon((b.lines || []).find((l) => l.name === u.line) || { name: u.line }) || icon(u.line)),
+    el("span", {}, u.line, " ", el("span", { class: "tag", text: how })), el("span", { class: u.pay ? "num pay" : "num", text: `${u.pay ? "+" : ""}${exact(u.cents)}` }));
+}
+
 function dayChart(p, s) {
   const box = $("days"), week = p.days.length === 7;
   // The running week has a line at an even share of what it started with.
@@ -415,25 +422,28 @@ function dayChart(p, s) {
   });
   let at = -1;
   const pick = (i) => {
-    i = Math.max(0, Math.min(last, i));
-    if (i === at) return;
+    // A day still to come opens only when something falls on it. The keys go past the others.
+    for (const by = i < at ? -1 : 1; days[i] && days[i].later && !on(days[i]).length;) i += by;
+    i = Math.max(0, i);
+    if (i === at || !days[i]) return;
     at = i;
     largest = false;
-    line(days[i].cents);
+    line(days[i].later ? undefined : days[i].cents);
     $("find-box").hidden = true;
     $("find-open").hidden = false;
     [...box.children].forEach((e, n) => e.classList.toggle("on", n === i));
     const iso = days[i].d.toLocaleDateString("en-CA"), bills = p.purchases.filter((x) => x.covered && x.date === iso).reduce((n, x) => n + x.cents, 0);
-    const text = `${longDay(days[i].d)}: ${exact(days[i].cents)}${bills ? ` everyday, ${exact(bills)} bills` : ""}`;
+    const text = days[i].later ? `${longDay(days[i].d)}, still to come` : `${longDay(days[i].d)}: ${exact(days[i].cents)}${bills ? ` everyday, ${exact(bills)} bills` : ""}`;
     S.at = { place, iso };
     $("day-pick").textContent = text;
     $("day-hint").textContent = "Tap the same day again to see the latest.";
-    rows(p.purchases.filter((x) => x.date === iso).sort(dearer), "No purchases.");
+    if (days[i].later) capped($("day-list"), on(days[i]).map(due1), 4);
+    else rows(p.purchases.filter((x) => x.date === iso).sort(dearer), "No purchases.");
     box.setAttribute("aria-valuenow", String(i + 1));
     box.setAttribute("aria-valuetext", text);
   };
   box.setAttribute("aria-valuemin", "0");
-  box.setAttribute("aria-valuemax", String(last + 1));
+  box.setAttribute("aria-valuemax", String(1 + days.findLastIndex((x) => !x.later || on(x).length)));
   $("find-open").onclick = () => { latest(true); $("find-box").hidden = false; $("find-open").hidden = true; find.focus(); };
   latest(was.all);
   if (was.q) { find.value = was.q; $("find-box").hidden = false; $("find-open").hidden = true; search(); }
@@ -444,9 +454,10 @@ function dayChart(p, s) {
     if (!week) {
       i = Math.floor(y * lines) * 7 + Math.floor(x * 7) - skip;
       // The empty corners of a calendar, and days that have not come, pick nothing.
-      if (i < 0 || i > last || x < 0 || x >= 1) return;
+      if (i < 0 || i >= days.length || x < 0 || x >= 1) return;
     }
-    i = Math.max(0, Math.min(last, i));
+    i = Math.max(0, Math.min(days.length - 1, i));
+    if (days[i].later && !on(days[i]).length) return;
     if (tap && i === at) latest(); else pick(i);
   };
   box.onpointerdown = (e) => near(e, true);

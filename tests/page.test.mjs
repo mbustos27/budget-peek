@@ -131,6 +131,13 @@ test("days still to come show the bills and the pay that fall on them", () => {
   assert.deepEqual(show("2026-12-18", "2026-12-24", 7), ["$1", "$1", "$1", "", "$50", "", "+$700"], "pay is what shows on a day with both");
   assert.equal(see("day-ahead").textContent, "Still to come: Phone Dec 22, $50; Paycheck Dec 24, +$700; Water Dec 24, $30.");
   assert.deepEqual(show("2026-12-01", "2026-12-31", 31).slice(20, 25), ["", "$50", "", "$700", ""]);
+  const key = (k) => { see("days").onkeydown({ key: k, preventDefault() {} }); return [see("day-pick").textContent, see("day-list").children.map((x) => x.textContent)]; };
+  key("End");
+  assert.deepEqual(key("ArrowRight"), ["Tue, Dec 22, still to come", ["Phone bill$50"]], "a day with nothing due is passed over");
+  assert.deepEqual(key("ArrowRight"), ["Thu, Dec 24, still to come", ["Paycheck the average amount+$700", "WWater bill$30"]], "a bill with no drawing shows its first letter");
+  assert.equal(key("ArrowRight")[0], "Thu, Dec 24, still to come", "nothing further to go to");
+  key("ArrowLeft");
+  assert.equal(key("ArrowLeft")[0], "Sun, Dec 20: $1");
   show("2026-12-14", "2026-12-20", 7);
   assert.equal(see("day-ahead").hidden, true, "nothing is left to come in a week that is over");
 });
