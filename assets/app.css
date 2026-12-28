@@ -381,7 +381,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .trend-bars > div:last-child i { background: var(--accent); }
 .trend-bars > .part:last-child i { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 /* Narrow bars name the highest week and the latest. */
-@container (max-width: 20rem) { .trend { margin: .25rem 0 .5rem; } }
+@container (max-width: 24rem) { .trend { margin: .25rem 0 .5rem; } }
 @container (max-width: 18.9rem) { .trend-bars > div:not(.key) b { visibility: hidden; } }
 @container (max-width: 15rem) { .cats details ul { margin-left: 0; } }
 .trend-bars span { height: 1.3rem; line-height: 1.5rem; }
