@@ -28,8 +28,9 @@ function shopping(b) {
   capped($("list-sets"), sets, 1, "");
   tripBox(open, can);
   const priced = open.filter((x) => x.cents), sum = priced.reduce((n, x) => n + x.cents, 0), w = thisWeek(b);
-  $("list-sum").textContent = !sum ? (open.length && can ? "Prices are optional. With one, the total shows here." : "")
-    : `${exact(sum)}${priced.length < open.length ? ` for ${priced.length} of ${open.length}` : " in all"}.${after(sum, w)}`;
+  $("list-sum").className = sum ? "list-sum" : "small";
+  $("list-sum").replaceChildren(...(sum ? [el("b", { text: "Total" }), " ", el("b", { class: "num", text: exact(sum) }), " ",
+    el("span", { class: "tag", text: `${priced.length < open.length ? `For ${priced.length} of ${open.length} items.` : ""}${after(sum, w)}`.trim() })] : open.length && can ? ["Prices are optional. With one, the total shows here."] : []));
   $("list-clear").hidden = !can || !done.length;
 }
 
@@ -125,7 +126,7 @@ const stores = () => [...new Set([...((S.view.trip || {}).places || []).map((p) 
 function compare(x, can) {
   const { alike, all } = offers(x), add = can && !S.hide;
   if ((!all.length && !add) || x.done) return null;
-  const best = all[0], d = el("details", { class: "stores" });
+  const best = all[0], d = el("details", { class: best ? "stores" : "stores bare" });
   d.append(el("summary", {}, el("span", { text: !best ? "Add a store's price" : all.length > 1 && !best.unconfirmed ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
   d.append(el("ul", {}, ...all.map((o, i) => {
     const shop = /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: o.store }) : el("b", { text: o.store });

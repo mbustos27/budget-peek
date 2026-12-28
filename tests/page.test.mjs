@@ -416,7 +416,7 @@ test("the shopping list shows a change at once, takes back one that fails, and t
   run("globalThis.sent = []; globalThis.budgetPeekSend = { send: async (x) => { if (globalThis.fail) throw new Error('There is no connection. Nothing was changed.'); sent.push(x); } }; shopping(v)", b);
   assert.equal(see("list-add").hidden, false);
   assert.equal(see("list-count").textContent, "2 to buy");
-  assert.equal(see("list-sum").textContent, "$5 for 1 of 2. It would leave $55 this week.");
+  assert.equal(see("list-sum").textContent, "Total $5 For 1 of 2 items. It would leave $55 this week.");
   const going = run("change([{ ...listed()[0], done: true }], '')");
   assert.equal(see("list-count").textContent, "1 to buy", "before it was sent");
   assert.equal(await going, true);
@@ -427,9 +427,9 @@ test("the shopping list shows a change at once, takes back one that fails, and t
   assert.match(see("list-said").textContent, /no connection/);
   // The computer has a newer one of the same item, and an older change does not cover it.
   run("S.view.list = v; shopping(S.view.budget)", [item("a", "Soap", 7000, false, Date.now() + 1e12), item("b", "Rice", null)]);
-  assert.equal(see("list-sum").textContent, "$70 for 1 of 2. That is $10 more than what is left this week.");
+  assert.equal(see("list-sum").textContent, "Total $70 For 1 of 2 items. That is $10 more than what is left this week.");
   run("shopping(v)", { ...b, week: { left_cents: 3000 } });
-  assert.equal(see("list-sum").textContent, "$70 for 1 of 2. Nothing is left this week.", "the week was over before the list");
+  assert.equal(see("list-sum").textContent, "Total $70 For 1 of 2 items. Nothing is left this week.", "the week was over before the list");
 });
 
 test("an item's stores are lowest per ounce first, or lowest price when a size is missing", () => {
@@ -477,7 +477,7 @@ test("a set shows what it saves while all its items are to buy, and counts once 
     "Set at Shop 1251Good Hair shampoo and conditionerThe same as the lowest prices apart|$12.51Use", "Set at Shop 1301Good Hair shampoo and conditioner$0.50 more than the lowest prices apart|$13.01Use"]);
   run("globalThis.budgetPeekSend = { send: async () => ({}) }; globalThis.crypto = { randomUUID: () => 'x' }; keepFocus = () => () => {}");
   await see("list-sets").children[0].children[2].onclick();
-  assert.equal(see("list-sum").textContent, "$12 in all.");
+  assert.equal(see("list-sum").textContent, "Total $12 ");
   assert.match(sets()[0], /In total$/);
   run("S.lists = []; S.view.sets[0].offers = v; shopping(S.view.budget)", [{ ...o("Rumor", 900), unconfirmed: true }, { ...o("Over", 800), until: "2026-12-19" }, { ...o("Sale", 1100), until: "2026-12-20" }]);
   assert.deepEqual(sets().map((x) => x.slice(0, 13)), ["Set at SaleGo", "Set at RumorG"], "a sale counts on its last day, and an unconfirmed price stands last");
