@@ -359,6 +359,12 @@ test("a purchase is found by store or category, with its total, and Escape goes 
   see("find").onkeydown({ key: "Escape" });
   assert.deepEqual([see("day-pick").textContent, see("find").value], ["Latest purchases", ""]);
   type("ride");
+  see("big").onclick();
+  assert.deepEqual([see("big").textContent, see("day-list").children.map((x) => x.textContent)], ["Newest first", ["Ride Eats Sat, Dec 19, Dining out$20", "Ride Eats Thu, Nov 5, Dining out$15.50"]]);
+  assert.deepEqual([type("")[0], see("day-list").children[0].textContent], ["Largest purchases", "Ride Eats Sat, Dec 19, Dining out$20"], "the order stays when the search is emptied");
+  see("big").onclick();
+  assert.deepEqual([see("day-pick").textContent, see("big").textContent], ["Latest purchases", "Largest first"]);
+  type("ride");
   see("days").onkeydown({ key: "End", preventDefault() {} });
   assert.match(see("day-pick").textContent, /^Sun, Dec 20/);
   assert.equal(see("find-box").hidden, true, "a picked day closes the search");

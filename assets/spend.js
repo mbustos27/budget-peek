@@ -338,10 +338,13 @@ function dayChart(p, s) {
     const here = a.filter((y) => on(y) === x.date && !y.covered), whole = all && here.length > 1 && here.length === p.purchases.filter((y) => y.date === x.date && !y.covered).length;
     return el("p", { class: "day-head" }, longDay(new Date(x.date + "T12:00:00")), whole ? el("span", { class: "num", text: exact(here.reduce((n, y) => n + y.cents, 0)) }) : null);
   };
+  // The open list and the search can also stand with the largest first. Then each purchase says its date.
+  let largest = !!was.largest;
+  const order = (a, usual) => (largest ? a.sort((a, b) => b.cents - a.cents || b.date.localeCompare(a.date)) : a.sort(usual));
   const rows = (a, none, when, whole) => capped($("day-list"), a.map((x, i) => {
-    const tag = [when && fresh(x) ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : "", x.of ? `part of ${exact(x.of)}` : ""].filter(Boolean).join(", ");
+    const tag = [when && (largest || fresh(x)) ? longDay(new Date(x.date + "T12:00:00")) : "", x.covered || calm(x.name) !== x.category ? (x.covered ? `${x.category}, bill` : x.category) : "", x.of ? `part of ${exact(x.of)}` : ""].filter(Boolean).join(", ");
     const kids = [el("span", { class: "chip", "aria-hidden": "true" }, icon(x.category)), el("span", {}, calm(x.name), " ", ...(fresh(x) ? [el("span", { class: "new", text: "New" }), " "] : []), tag ? el("span", { class: "tag", text: tag }) : null), el("span", { class: "num", text: exact(x.cents) })];
-    const top = when ? head(a, i, whole) : null;
+    const top = when && !largest ? head(a, i, whole) : null;
     return sorts() ? el("li", { class: "sortable" }, top, sorter(x, kids)) : el("li", { class: "buy" }, top, ...kids);
   }), !when ? 4 : roomy(p) ? 6 : 3, none);
   /** Purchases by store or category, in both months the page has. Emptying the box or Escape goes back. */
@@ -349,16 +352,19 @@ function dayChart(p, s) {
   const search = () => {
     const q = find.value.trim().toLowerCase();
     if (!q) return latest(true);
-    S.at = { place, q: find.value };
+    S.at = { place, q: find.value, largest };
     const { all: hits, n, cents } = found(q, s);
     at = -1;
     line();
     for (const e of box.children) e.classList.remove("on");
     $("day-pick").textContent = `${n} purchase${n === 1 ? "" : "s"}, ${exact(cents)}`;
     $("day-hint").textContent = `From ${day(s.periods[3].from)} to ${day(s.through)}. Bills are included.`;
-    rows(hits.sort((a, b) => b.date.localeCompare(a.date) || dearer(a, b)), "None with that name.", true);
+    rows(order(hits, (a, b) => b.date.localeCompare(a.date) || dearer(a, b)), "None with that name.", true);
+    say();
   };
   find.oninput = search;
+  const say = () => { $("big").textContent = largest ? "Newest first" : "Largest first"; };
+  $("big").onclick = () => { largest = !largest; if (find.value.trim()) search(); else latest(true); };
   S.look = (name) => {
     find.value = name;
     $("find-box").hidden = false;
@@ -372,18 +378,20 @@ function dayChart(p, s) {
   const latest = (open) => {
     at = -1;
     line();
-    S.at = { place, all: open };
+    largest = largest && !!open;
+    S.at = { place, all: open, largest };
+    say();
     find.value = "";
     for (const e of box.children) e.classList.remove("on");
     const n = p.purchases.filter(fresh).length;
-    $("day-pick").textContent = n ? `Latest purchases, ${n} new since ${day(S.since)}` : "Latest purchases";
+    $("day-pick").textContent = largest ? "Largest purchases" : n ? `Latest purchases, ${n} new since ${day(S.since)}` : "Latest purchases";
     $("day-hint").textContent = "Tap a day to see only that day.";
-    rows([...p.purchases].sort((a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true, true);
+    rows(order([...p.purchases], (a, b) => fresh(b) - fresh(a) || b.date.localeCompare(a.date) || dearer(a, b)), "No purchases.", true, true);
     // The search box comes with the whole list, so the short page stays short.
     const more = [...$("day-list").children].map((x) => x.querySelector("button.quiet")).find(Boolean);
     $("find-box").hidden = !open;
     $("find-open").hidden = !!open;
-    if (more) more.addEventListener("click", () => { S.at.all = more.getAttribute("aria-expanded") === "true"; $("find-box").hidden = !S.at.all; $("find-open").hidden = S.at.all; });
+    if (more) more.addEventListener("click", () => { S.at.all = more.getAttribute("aria-expanded") === "true"; $("find-box").hidden = !S.at.all; $("find-open").hidden = S.at.all; if (largest && !S.at.all) { latest(); $("find-open").focus({ preventScroll: true }); } });
     if (more && open) more.click();
     box.setAttribute("aria-valuenow", "0");
     box.setAttribute("aria-valuetext", "No day picked");
@@ -410,6 +418,7 @@ function dayChart(p, s) {
     i = Math.max(0, Math.min(last, i));
     if (i === at) return;
     at = i;
+    largest = false;
     line(days[i].cents);
     $("find-box").hidden = true;
     $("find-open").hidden = false;
