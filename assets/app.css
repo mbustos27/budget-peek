@@ -190,7 +190,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 /* A tall card adds sky above the pig instead of cropping its sides. */
 @media (min-width: 34.01rem) { .hero-row { container-type: inline-size; } .hero .scene { max-height: 60cqi; } }
 /* Beside the bills the card is tall: the pig stands on top, as on a phone. */
-@media (min-width: 52rem) { .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(15rem, 1fr) auto; max-height: 48rem; } .hero .scene { max-height: none; height: 0; min-height: 100%; } }
+@media (min-width: 52rem) { .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(15rem, 1fr) auto; max-height: 48rem; } .hero .scene { max-height: none; height: 0; min-height: 100%; } .hero:has(#how[open]) { max-height: none; align-self: start; grid-template-rows: 20rem auto; } }
 .sky-a { stop-color: var(--sky-a); } .sky-b { stop-color: var(--sky-b); } .sky-c { stop-color: var(--sky-c); }
 .sun-a { stop-color: var(--sun-a); } .sun-b { stop-color: var(--sun-b); }
 .hill-a { fill: var(--hill-a); } .hill-b { fill: var(--hill-b); }
@@ -267,6 +267,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .rows .tag, .balances .tag, .cats summary .tag { display: block; line-height: 1.3; font-weight: 400; }
 .new { font-size: .875rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: .5rem; padding: 0 .4rem; }
 .tag.line { display: block; } .tag.up { color: var(--text); font-weight: 600; }
+.how { margin: .25rem 0 0; } .how div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .3rem 0; } .how dt { color: var(--muted); min-width: 0; } .how dd { margin: 0; white-space: nowrap; } .how .sum { border-top: 1px solid var(--border); font-weight: 600; padding: .5rem 0; } .how .sum dt { color: var(--text); }
 .fold { margin-top: .75rem; border-top: 1px solid var(--border); } .fold + .fold { margin-top: 0; } .fold > :last-child { margin-bottom: .5rem; }
 .rows .num { font-weight: 600; }
 .soon li:not(.more):not(.muted) { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }

@@ -261,6 +261,19 @@ test("the amount per day shares what is left over the days that remain, today in
   assert.equal(on("2026-12-20T09:00:00", 60000), null, "over");
 });
 
+test("how the week is worked out adds up to the number at the top, also with a price typed in", () => {
+  const { run } = page(), b = { week: { pay_cents: 90000, topup_cents: 0, share_cents: 14000, left_cents: 64462, paycheck: { date: "2026-12-24", cents: 76000 } }, weekly_pay_cents: 80000, left_week_cents: 68462, season: null };
+  const say = (w, more = 0) => JSON.parse(run("JSON.stringify(source(v[0], v[1], v[2]).map((x) => x.slice(0, 2)))", [b, w, more]));
+  const adds = (r) => { const at = r.findIndex((x) => x[0] === "This week's amount"), parts = r.slice(0, -1).filter((x, i) => i !== at); return parts.reduce((n, x) => n + x[1], 0); };
+  const on = say({ start: 64462, spent: 21611 });
+  assert.deepEqual(on.map((x) => x[0]), ["Paycheck, Dec 24", "From the pot", "Bills, one week's part", "This week's amount", "Spent so far", "Left this week"]);
+  assert.deepEqual([on.at(-1)[1], adds(on)], [42851, 42851]);
+  const over = say({ start: 64462, spent: 21611 }, 50000);
+  assert.deepEqual([over.at(-1), adds(over)], [["Over this week", 7149], -7149]);
+  const none = say(null);
+  assert.deepEqual([none, adds(none)], [[["Average pay in a week", 80000], ["Bills, one week's part", -11538], ["Left each week", 68462]], 68462]);
+});
+
 test("an over week names the day the next one starts", () => {
   const { run, see } = page();
   const week = { left_cents: 51700, next_left_cents: 53150, next_known: false, pay_cents: 74000, share_cents: 0, topup_cents: 0, paycheck: { date: "2026-12-18", cents: 74000 } };
