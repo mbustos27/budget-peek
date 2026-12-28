@@ -647,6 +647,19 @@ test("looking up a store lists its purchases from both months", () => {
   assert.deepEqual([see("day-pick").textContent, see("find").value, see("find-box").hidden], ["2 purchases, $35", "Corner Market", false]);
 });
 
+test("an opened purchase says how often its store was used, and only when that is more than once", () => {
+  const { run, see } = page("2026-12-20T09:00:00"), buy = (date, name, cents, more) => ({ date, name, cents, category: "Groceries", ...more });
+  const p = { from: "2026-12-01", to: "2026-12-31", purchases: [buy("2026-12-14", "Corner Market", 1000), buy("2026-12-15", "Corner Market", 300, { of: 500 }), buy("2026-12-15", "Corner Market", 200, { of: 500, cut: true })] };
+  run("S.view = v", { sorts: ["Groceries"], budget: { spending: { through: "2026-12-20", periods: [p, p, p, { ...p, from: "2026-11-01", purchases: [buy("2026-11-09", "Corner Market", 2500), buy("2026-11-10", "Cafe", 400)] }] } } });
+  see("find").value = "";
+  const says = (name) => run("often(v)", buy("2026-12-14", name, 1000))?.textContent ?? null;
+  assert.equal(says("Corner Market"), "3 purchases since Nov 1, $40 See them", "two parts of one purchase count once");
+  assert.equal(says("Cafe"), null);
+  assert.equal(says("Groceries"), null, "a name that is only a category is no store");
+  see("find").value = "corner market";
+  assert.equal(says("Corner Market"), null, "its list is already open");
+});
+
 test("the first week of a month opens with a recap of the one before, until it is put away", () => {
   const cat = (name, cents, covered = false) => ({ name, cents, covered }), kept = {};
   const week = (from, to) => ({ from, to, everyday_cents: 4000, purchases: [], categories: [], before: null });

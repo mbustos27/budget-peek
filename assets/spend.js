@@ -162,6 +162,22 @@ const longDay = (d) => d.toLocaleDateString("en-US", { weekday: "short", month: 
 const dearer = (a, b) => (b.of ?? b.cents) - (a.of ?? a.cents) || (a.of && b.of && a.name === b.name ? !!a.cut - !!b.cut : 0);
 
 /** A purchase that opens to its category. One is open at a time, and Escape or a second tap closes it. */
+/** Purchases with these words in the store or category, in both months the page has. Two parts of one purchase count once. */
+function found(q, s) {
+  q = q.trim().toLowerCase();
+  const all = [s.periods[3], s.periods[2]].flatMap((m) => m.purchases).filter((x) => `${calm(x.name)}\n${x.name}\n${x.category}`.toLowerCase().includes(q));
+  return { all, n: all.filter((x) => !x.cut || !all.some((y) => y.of === x.of && !y.cut && y.date === x.date && y.name === x.name)).length, cents: all.reduce((n, x) => n + x.cents, 0) };
+}
+
+/** How often this store was used in both months, with a button that lists it. Nothing for a single purchase. */
+function often(x) {
+  const s = !nameless(x) && sorted(S.view.budget).spending, name = calm(x.name), { n, cents } = s ? found(name, s) : { n: 0 };
+  if (n < 2 || $("find").value.trim().toLowerCase() === name.toLowerCase()) return null;
+  const go = el("button", { type: "button", class: "see", text: "See them" });
+  go.addEventListener("click", () => S.look(name));
+  return el("p", { class: "often" }, `${n} purchases since ${day(s.periods[3].from)}, ${exact(cents)} `, go);
+}
+
 function sorter(x, kids) {
   const d = el("details", {}, el("summary", {}, ...kids));
   d.addEventListener("toggle", () => {
@@ -194,7 +210,7 @@ function sorter(x, kids) {
       undo[0].disabled = true;
       try { await takeBack(left); } catch (e) { said.textContent = e.message; undo[0].disabled = false; }
     });
-    const box = el("div", { class: "sorter" }, el("label", {}, "Category", pick), one, all, ...undo, said);
+    const box = el("div", { class: "sorter" }, often(x), el("label", {}, "Category", pick), one, all, ...undo, said);
     if (x.cents > 1) {
       const two = el("button", { type: "button", class: "quiet", text: "Split in two" });
       two.addEventListener("click", () => {
@@ -334,14 +350,12 @@ function dayChart(p, s) {
     const q = find.value.trim().toLowerCase();
     if (!q) return latest(true);
     S.at = { place, q: find.value };
-    const months = [s.periods[3], s.periods[2]], hits = months.flatMap((m) => m.purchases).filter((x) => `${calm(x.name)}\n${x.name}\n${x.category}`.toLowerCase().includes(q));
-    // Two parts of one purchase are one purchase.
-    const n = hits.filter((x) => !x.cut || !hits.some((y) => y.of === x.of && !y.cut && y.date === x.date && y.name === x.name)).length;
+    const { all: hits, n, cents } = found(q, s);
     at = -1;
     line();
     for (const e of box.children) e.classList.remove("on");
-    $("day-pick").textContent = `${n} purchase${n === 1 ? "" : "s"}, ${exact(hits.reduce((n, x) => n + x.cents, 0))}`;
-    $("day-hint").textContent = `From ${day(months[0].from)} to ${day(s.through)}. Bills are included.`;
+    $("day-pick").textContent = `${n} purchase${n === 1 ? "" : "s"}, ${exact(cents)}`;
+    $("day-hint").textContent = `From ${day(s.periods[3].from)} to ${day(s.through)}. Bills are included.`;
     rows(hits.sort((a, b) => b.date.localeCompare(a.date) || dearer(a, b)), "None with that name.", true);
   };
   find.oninput = search;

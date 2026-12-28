@@ -508,6 +508,8 @@ details[open] > summary::after { transform: rotate(90deg); }
 .rows li.tosort:not(.more):not(.muted) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; padding: .65rem 0 .25rem; } .tosort .tag { display: block; } .tosort .sorter { grid-column: 1 / -1; padding-left: 0; } .tosort .sorter select { flex: 1 1 11rem; width: auto; }
 #tosort-box { margin-top: 1rem; } #tosort-box summary > span:first-child { color: var(--accent); font-weight: 600; }
 .sorter p { margin: 0; flex: 1 0 100%; }
+.sorter .often { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .75rem; color: var(--muted); font-size: .9375rem; }
+button.see { background: none; border-color: transparent; color: var(--accent); padding-inline: 0; }
 #sorted:empty { display: none; }
 #cats-than:empty { display: none; }
 #cats-than { margin: 0; }
