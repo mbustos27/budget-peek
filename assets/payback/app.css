@@ -142,6 +142,8 @@ button:disabled { opacity: .7; cursor: default; }
 .choices { display: flex; gap: .75rem; flex-wrap: wrap; }
 @media (max-width: 34rem) {
   .top { position: static; }
+  /* Back already leads the row, so the picture makes room for the button. */
+  .top:has(a[href^="http"]) .logo { display: none; }
   .choices { width: 100%; }
   .choices label { flex: 1 1 8rem; }
   .prefs select { flex: 1; min-width: 0; font-size: max(1rem, 16px); }
@@ -158,7 +160,9 @@ button:disabled { opacity: .7; cursor: default; }
 [hidden] { display: none !important; }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 #out { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 56rem) { #out { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } .wide { grid-column: 1 / -1; } }
+/* Two columns of their own on a wide screen, so a short card leaves no hole beside a tall one. */
+.col { display: contents; }
+@media (min-width: 56rem) { #out { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .wide { grid-column: 1 / -1; } .col { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); } }
 .card { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--pad); min-width: 0; }
 .card h2 { font-size: 1.25rem; letter-spacing: -.01em; }
 .figure, .big, h2, .brand .name { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI", sans-serif; }
@@ -192,7 +196,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .fields { display: grid; gap: .75rem; margin-top: .75rem; }
 .fields label { display: grid; gap: .25rem; font-weight: 650; }
 .pair { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-input { font: inherit; font-size: max(1rem, 16px); min-height: 2.75rem; width: 100%; min-width: 0; padding: .5rem .85rem; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--bg); color: var(--text); }
+input { font: inherit; font-weight: 400; font-size: max(1rem, 16px); min-height: 2.75rem; width: 100%; min-width: 0; padding: .5rem .85rem; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--bg); color: var(--text); }
+input::placeholder { color: var(--muted); opacity: 1; }
 input[aria-invalid="true"] { border: 2px solid var(--bad); }
 .acts input { width: 8rem; }
 .wrong { color: var(--bad); font-weight: 600; margin: 0; }
