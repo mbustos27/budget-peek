@@ -242,7 +242,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .recap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.5rem; margin: .5rem 0 0; }
 .recap dt { color: var(--muted); font-size: .875rem; }
 .recap dd { margin: 0; } .recap b { font-size: 1.25rem; margin-right: .5rem; }
-@media (max-width: 34rem) { .recap { gap: .4rem; } .recap div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .75rem; } .recap dd { white-space: nowrap; } .recap b { font-size: 1.125rem; } }
+@media (max-width: 34rem) { .recap { gap: .6rem; } .recap div { display: grid; grid-template-columns: auto minmax(min-content, 1fr); align-items: baseline; gap: .75rem; } .recap dd { text-align: right; } .recap b { display: block; margin: 0; font-size: 1.125rem; } }
 #pot-empty { margin: .75rem 0 0; }
 #pot .big { margin-top: .5rem; }
 .sun { transform: translateY(var(--sun, 0)); }
@@ -516,7 +516,7 @@ details[open] > summary::after { transform: rotate(90deg); }
 @container (max-width: 15rem) { .soon li:not(.more):not(.muted) { grid-template-columns: 2.75rem minmax(0, 1fr); } .soon .num { grid-column: 2; text-align: left; } .tile { width: 2.75rem; height: 2.75rem; } .days:not(.week) .day b { visibility: hidden; } }
 #spend { container-type: inline-size; }
 @container (max-width: 15rem) { .weekdays i { display: none; } .days:not(.week) .day b { visibility: hidden; } }
-.recap div { flex-wrap: wrap; } .recap dd { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.recap dd { overflow-wrap: break-word; }
 /* A new week with nothing in it yet offers the week before. */
 .last-week { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; margin: 1rem 0 .5rem; padding: .75rem 1rem; text-align: left; border: 0; border-radius: var(--r-control); background: var(--surface-2); color: var(--text); font-weight: 600; }
 .last-week[hidden] { display: none; }
