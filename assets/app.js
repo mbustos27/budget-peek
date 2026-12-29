@@ -34,7 +34,10 @@ function billIcon(l) {
 function month(b) {
   // Whole dollars that add up: what is left is never rounded up.
   const plan = Math.floor(b.left_month_cents / 100), pay = Math.floor(b.monthly_pay_cents / 100), s = b.spending;
-  $("month-sub").textContent = `An average month: ${F0.format(pay)} of pay, ${F0.format(pay - plan)} of bills, ${F0.format(plan)} left for everyday spending.`;
+  // The months that are over say what everyday spending really took.
+  const u = S.usual, spent = u && Math.round(u.everyday_cents / 100), rest = plan - spent;
+  sums($("month-sub"), [["Pay in an average month", pay * 100], ["Bills", (plan - pay) * 100], ["Left for everyday spending", plan * 100, true],
+    ...(u ? [[`Spent, average of ${u.months} months`, -spent * 100], [rest < 0 ? "Over the plan" : "Under the plan", Math.abs(rest) * 100, true]] : [])]);
   const row = (name, cents, limit) => {
     const n = Math.round(cents / 100);
     return { name, n, limit, tag: n > limit ? `${F0.format(n - limit)} over the plan` : "" };

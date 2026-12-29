@@ -268,6 +268,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem; outline: none; }
 .new { font-size: .875rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: .5rem; padding: 0 .4rem; }
 .tag.line { display: block; } .tag.up { color: var(--text); font-weight: 600; }
 .how { margin: .25rem 0 0; } .how div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .3rem 0; } .how dt { color: var(--muted); min-width: 0; } .how dd { margin: 0; white-space: nowrap; } .how .sum { border-top: 1px solid var(--border); font-weight: 600; padding: .5rem 0; } .how .sum dt { color: var(--text); }
+#month-sub, #plan { max-width: 34rem; }
 .fold { margin-top: .75rem; border-top: 1px solid var(--border); } .fold + .fold { margin-top: 0; } .fold > :last-child { margin-bottom: .5rem; }
 .rows .num { font-weight: 600; }
 .soon li:not(.more):not(.muted) { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }

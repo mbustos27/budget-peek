@@ -621,8 +621,15 @@ test("each month's total stands against the plan, and the plan lists only the bi
   const m = (from, to, cents, categories = []) => ({ from, to, everyday_cents: cents, purchases: [1], categories });
   run("month(v)", { left_month_cents: 100000, monthly_pay_cents: 150000, lines: [{ name: "Phone", category: "Phone", cents: 5000, monthly_cents: 5000, every: 1, status: "set", icon: "", note: "" }], pending: [],
     spending: { through: "2026-12-24", periods: [0, 0, m("2026-12-01", "2026-12-31", 40000, [{ name: "Phone", cents: 9000, merchants: [{ name: "Shop", cents: 4000 }] }]), m("2026-11-01", "2026-11-30", 120000)] } });
-  assert.equal(see("month-sub").textContent, "An average month: $1,500 of pay, $500 of bills, $1,000 left for everyday spending.");
   assert.deepEqual(see("plan").children.map((x) => [x.textContent, x.children.length]), [["Phone in December $40 over the plan$90 of $50", 2]]);
+  const adds = () => see("month-sub").children.map((x) => x.textContent);
+  const plain = ["Pay in an average month$1,500", "Bills\u2212$500", "Left for everyday spending$1,000"];
+  assert.deepEqual(adds(), plain, "without three months of purchases only the plan is known");
+  for (const [cents, end] of [[80000, ["\u2212$800", "Under the plan$200"]], [120000, ["\u2212$1,200", "Over the plan$200"]]]) {
+    run("S.usual = { everyday_cents: v, categories: {}, months: 5 }; month({ left_month_cents: 100000, monthly_pay_cents: 150000, lines: [], pending: [], spending: null })", cents);
+    assert.deepEqual(adds(), [...plain, `Spent, average of 5 months${end[0]}`, end[1]]);
+  }
+  run("S.usual = null");
   const bar = (label, to, cents) => { run("S.monthPlan = 1000; period(v[0], v[1])", [{ label, from: "2026-12-01", to, everyday_cents: cents, days: [], categories: [], before: null, purchases: [{}] }, { through: "2026-12-24", periods: [], weeks: [] }]); return see("month-meter").hidden ? null : [see("month-left").textContent, see("month-of").textContent]; };
   run("globalThis.dayChart = () => {}");
   assert.deepEqual(bar("This month", "2026-12-31", 40000), ["$600 left", "of $1,000 a month"]);

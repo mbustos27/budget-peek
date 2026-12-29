@@ -23,6 +23,9 @@ function roll(to) {
   S.frame = requestAnimationFrame(next);
 }
 
+/** Lines that add up: a name, its cents, and whether it is a result. */
+const sums = (box, rows) => box.replaceChildren(...rows.map(([name, cents, sum]) => el("div", sum ? { class: "sum" } : {}, el("dt", { text: name }), el("dd", { class: "num", text: `${cents < 0 ? "\u2212" : ""}${exact(Math.abs(cents))}` }))));
+
 /** How the number at the top is worked out, as lines that add up to it. `more` is a price being tried. */
 function source(b, w, more) {
   const k = b.week, z = b.season, c = w && k.paycheck, pot = w ? k.topup_cents + k.share_cents : 0, all = w ? k.pay_cents : b.weekly_pay_cents, start = w ? w.start : b.left_week_cents;
@@ -80,7 +83,7 @@ function hero(b) {
   // Near the end of a week, or once it is over, what comes next is the useful number.
   $("next-week").hidden = !(w && (over || days <= 2));
   $("next-week").textContent = $("next-week").hidden ? "" : `The next week starts ${nextWeek(b)} with ${b.week.next_known ? "" : "about "}${floor(b.week.next_left_cents)}`;
-  $("how-rows").replaceChildren(...source(b, w, price || 0).map(([name, cents, sum]) => el("div", sum ? { class: "sum" } : {}, el("dt", { text: name }), el("dd", { class: "num", text: `${cents < 0 ? "\u2212" : ""}${exact(Math.abs(cents))}` }))));
+  sums($("how-rows"), source(b, w, price || 0));
   $("left-sub").textContent = (w ? `Purchases through ${day(b.spending.through)}${marked ? `, day ${dayNo} of 7. The line on the bar marks it` : ""}.` : b.spending ? `No purchases from this week are loaded yet, only through ${day(b.spending.through)}.` : "");
   $("try").hidden = !w;
   $("try-clear").hidden = !$("price").value;
