@@ -445,6 +445,16 @@ test("the shopping list shows a change at once, takes back one that fails, and t
   assert.equal(see("list-sum").textContent, "Total $70 For 1 of 2 items. Nothing is left this week.", "the week was over before the list");
 });
 
+test("a name that is on the list already is not added twice", () => {
+  const { run } = page("2026-12-20T09:00:00");
+  run("globalThis.crypto = { randomUUID: () => 'new' }; S.view = v", { list: [{ id: "a", name: "Soap", cents: 500, done: false, at: 1 }, { id: "b", name: "Rice", cents: null, done: true, at: 1 }] });
+  const add = (name, cents = 0) => { const [x, words] = JSON.parse(run("JSON.stringify(adding(...v))", [name, cents])); return [x && [x.id, x.name, x.cents, !!x.done], words]; };
+  assert.deepEqual(add("Beans", 120), [["new", "Beans", 120, false], "Beans is on the list."]);
+  assert.deepEqual(add("soap"), [null, "Soap is already on the list."]);
+  assert.deepEqual(add("SOAP", 450), [["a", "Soap", 450, false], "Soap is already on the list. Its price is now $4.50."]);
+  assert.deepEqual(add("rice"), [["b", "Rice", null, false], "Rice is back on the list."]);
+});
+
 test("an item's stores are lowest per ounce first, or lowest price when a size is missing", () => {
   const { run, see } = page("2026-12-20T09:00:00"), id = "a";
   const offer = (store, cents, size, unit = "fl oz") => ({ store, title: "", cents, size, unit: size ? unit : "", url: "javascript:x", note: "", on: "2026-12-19" });

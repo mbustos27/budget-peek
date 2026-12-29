@@ -49,14 +49,14 @@ const each = (o) => `${(per(o) < 10 ? tiniest : F2).format(per(o) / 100)} per ${
 const lasts = (o) => !o.until || o.until >= today();
 const about = (o) => [o.title, o.note, o.ships ? "shipping only" : "", o.until ? `ends ${day(o.until)}` : "", o.unconfirmed ? "not confirmed at the store" : "", o.typed && o.size ? `${o.size} ${o.unit}` : "", `seen ${day(o.on)}`].filter(Boolean).join(", ");
 
-const alikeStore = (a, b) => a.toLowerCase() === b.toLowerCase();
+const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /** An item's prices with the ones typed here, the way prices.rs keeps them: the newest one from each store. */
 function known(x) {
   let all = (S.view.prices || {})[x.id] || [];
   for (const { price: t } of S.typed) {
     if (t.item !== x.id) continue;
-    all = all.filter((o) => !((o.typed || (t.cents && o.unconfirmed)) && alikeStore(o.store, t.store)));
+    all = all.filter((o) => !((o.typed || (t.cents && o.unconfirmed)) && sameText(o.store, t.store)));
     if (t.cents) all = [...all, { store: t.store, title: "", note: "", url: "", cents: t.cents, size: t.size, unit: t.unit, on: t.on, typed: true }];
   }
   return all;
@@ -111,7 +111,7 @@ function shelf(x, all) {
     if (!cents) { said("Type a price under $100,000, such as 24.99."); return cost.focus(); }
     if (!s) { said("Type a size with its unit, such as 12 oz."); return size.focus(); }
     // The same store is written the same way each time, so a trip finds it.
-    const as = stores().find((y) => alikeStore(y, name)) || name;
+    const as = stores().find((y) => sameText(y, name)) || name;
     S.drafts.delete(x.id);
     store.value = cost.value = size.value = "";
     tell(x, { store: as, cents, ...s }, `${as} has ${x.name} for ${exact(cents)}.`);
@@ -275,6 +275,14 @@ function relist() {
   back();
 }
 
+/** A name that is on the list already is not added twice: it comes back when it was checked off, and takes a new price. */
+function adding(name, cents) {
+  const same = listed().filter((x) => sameText(x.name, name)), x = same.find((y) => !y.done) || same[0];
+  if (!x) return [{ id: crypto.randomUUID(), name, cents }, `${name} is on the list.`];
+  if (!x.done && (!cents || cents === x.cents)) return [null, `${x.name} is already on the list.`];
+  return [{ ...x, done: false, cents: cents || x.cents }, x.done ? `${x.name} is back on the list.` : `${x.name} is already on the list. Its price is now ${exact(cents)}.`];
+}
+
 function listBox() {
   const name = $("list-name"), cost = $("list-price");
   $("list-add").addEventListener("submit", async (e) => {
@@ -282,10 +290,11 @@ function listBox() {
     const text = name.value.trim(), cents = price(cost.value);
     if (!text) return name.focus();
     if (cents === null) { said("Type a price under $100,000, such as 24.99."); return cost.focus(); }
-    const typed = [name.value, cost.value];
+    const typed = [name.value, cost.value], [item, words] = adding(text, cents);
     name.value = cost.value = "";
     name.focus();
-    if (!await change([{ id: crypto.randomUUID(), name: text, cents }], `${text} is on the list.`) && !name.value) [name.value, cost.value] = typed;
+    if (!item) return said(words);
+    if (!await change([item], words) && !name.value) [name.value, cost.value] = typed;
   });
   $("list-clear").addEventListener("click", () => {
     const got = listed().filter((x) => x.done);
