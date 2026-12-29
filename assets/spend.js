@@ -83,12 +83,14 @@ function byMonth(s) {
     const [c, n] = [...sums].map(([c, x]) => [c, up * ((here.get(c) || 0) - x)]).sort((a, b) => b[1] - a[1])[0] || [];
     return m.part || !up || !(n >= 100) ? "" : ` Largest difference: ${c}, ${dollars(n)} ${up > 0 ? "above" : "below"}.`;
   };
-  const row = (id, title, cents, pay, note, cats, part, total) => {
+  /** How far a category is from its average month. */
+  const apart = (c, x) => { const n = x - (sums.get(c) || 0); return Math.abs(n) < 50 ? "average" : `${dollars(Math.abs(n))} ${n > 0 ? "above" : "below"}`; };
+  const row = (id, title, cents, pay, note, cats, part, total, beside) => {
     const d = el("details", { id, class: total ? "total" : "" }, el("summary", { "aria-label": `${title}: ${dollars(cents)}${part ? " so far" : ""}${pay === undefined ? "" : `, ${dollars(pay)} pay`}` },
       el("span", {}, title, total && part ? el("span", { class: "tag", text: " so far" }) : null), total ? null : el("i", { "aria-hidden": "true" }, el("i", { class: part ? "part" : "", vars: { "--h": Math.max(0, cents) / most } }), pay === undefined ? null : el("i", { class: "paid", vars: { "--h": pay / most } })), el("b", { class: "num", text: dollars(cents) })),
     el("p", { class: "muted", text: note }),
     pay === undefined ? null : el("p", { class: "paid" }, el("span", { text: "Pay" }), el("span", { class: "num", text: dollars(pay) })),
-    capped(el("ul"), cats.filter((c) => c[1]).map(([c, x]) => el("li", {}, el("span", { text: c }), x < 0 ? el("span", { class: "tag", text: "money back" }) : null, el("span", { class: "num", text: dollars(Math.abs(x)) }))), 5, "No everyday purchases."));
+    capped(el("ul"), cats.filter((c) => c[1]).map(([c, x]) => el("li", {}, el("span", { text: c }), x < 0 ? el("span", { class: "tag", text: "money back" }) : beside ? el("span", { class: "tag", text: apart(c, x) }) : null, el("span", { class: "num", text: dollars(Math.abs(x)) }))), 5, "No everyday purchases."));
     d.open = was.has(id);
     return el("li", {}, d);
   };
@@ -99,7 +101,7 @@ function byMonth(s) {
       d.setMonth(d.getMonth() - 1);
       rows.push(el("li", { class: "muted none", text: `${name({ from: d.toLocaleDateString("en-CA") })}: no purchases loaded` }));
     }
-    rows.push(row("month-" + m.from, name(m), m.everyday_cents, paid[m.from], off(m) + why(m), m.categories, m.part));
+    rows.push(row("month-" + m.from, name(m), m.everyday_cents, paid[m.from], off(m) + why(m), m.categories, m.part, false, !m.part));
   });
   const over = pay === undefined || pays.length === full.length ? "" : `, pay over ${pays.length}`;
   rows.unshift(row("month-average", "Average", usual, pay, `Over ${full.length} full months${over}.`, [...sums].filter((c) => Math.abs(c[1]) >= 50).sort((a, b) => b[1] - a[1])));
