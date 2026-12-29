@@ -214,9 +214,11 @@ function packs(open, can) {
 function row(x, can) {
   const box = el("input", { type: "checkbox", ...(x.done ? { checked: "" } : {}), ...(can ? {} : { disabled: "" }) });
   box.addEventListener("change", () => change([{ ...x, done: box.checked }], ""));
-  const low = x.done ? "" : best(x);
-  const name = el("label", {}, box, el("span", {}, el("span", { text: x.name }), low ? el("span", { class: "tag", text: low }) : null));
-  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can && x.done ? off(x) : null, ...compare(x, can));
+  const low = x.done ? "" : best(x), under = compare(x, can), tag = low ? el("span", { class: "tag", text: low }) : null;
+  // The store's line opens the stores. It does not check the item off.
+  if (tag) tag.addEventListener("click", (e) => { e.preventDefault(); under[0].click(); });
+  const name = el("label", {}, box, el("span", {}, el("span", { text: x.name }), tag));
+  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can && x.done ? off(x) : null, ...under);
   const was = x.cents ? (x.cents / 100).toFixed(2) : "";
   const cost = el("input", { inputmode: "decimal", autocomplete: "off", placeholder: "$", "aria-label": `Price of ${x.name}`, "data-was": was });
   cost.value = was;
@@ -227,7 +229,7 @@ function row(x, can) {
     change([{ ...x, cents: cents || null }], "");
   });
   cost.addEventListener("keydown", (e) => { if (e.key === "Enter") cost.blur(); if (e.key === "Escape") { cost.value = was; cost.blur(); } });
-  return el("li", {}, name, cost, ...compare(x, can));
+  return el("li", {}, name, cost, ...under);
 }
 
 function off(x) {
