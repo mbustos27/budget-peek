@@ -122,12 +122,17 @@ function shelf(x, all) {
 /** Every store the page knows. */
 const stores = () => [...new Set([...((S.view.trip || {}).places || []).map((p) => p.store), ...listed().flatMap((x) => known(x).map((o) => o.store))])].sort();
 
-/** The stores under an item, open until it is closed again. */
+/** Under an item's name: where it costs the least. */
+function best(x) {
+  const { alike, all } = offers(x), o = all[0];
+  return !o ? "" : all.length > 1 && !o.unconfirmed ? `Lowest: ${o.store}, ${alike ? each(o) : exact(o.cents)}` : `${o.store}, ${exact(o.cents)}`;
+}
+
+/** What an item's arrow opens, until it is closed again: its stores, its name and a way to take it off. */
 function compare(x, can) {
-  const { alike, all } = offers(x), add = can && !S.hide;
-  if ((!all.length && !add) || x.done) return null;
-  const best = all[0], d = el("details", { class: best ? "stores" : "stores bare" });
-  d.append(el("summary", {}, el("span", { text: !best ? "Add a store's price" : all.length > 1 && !best.unconfirmed ? `Lowest: ${best.store}, ${alike ? each(best) : exact(best.cents)}` : `${best.store}, ${exact(best.cents)}` })));
+  const { all } = offers(x), add = can && !S.hide;
+  if ((!all.length && !can) || x.done) return [];
+  const d = el("div", { class: "stores" });
   d.append(el("ul", {}, ...all.map((o, i) => {
     const shop = /^https:\/\//.test(o.url || "") ? el("a", { href: o.url, target: "_blank", rel: "noopener noreferrer", text: o.store }) : el("b", { text: o.store });
     const use = el("button", { type: "button", class: "quiet", "aria-label": `Use the price from ${o.store}`, text: "Use" });
@@ -139,9 +144,28 @@ function compare(x, can) {
     el("div", { class: "num" }, exact(o.cents), o.size ? el("span", { class: "tag", text: each(o) }) : null), add && o.cents !== x.cents ? use : el("span"));
   })));
   if (add) d.append(shelf(x, all));
-  d.open = S.compare.has(x.id);
-  d.addEventListener("toggle", () => S.compare[d.open ? "add" : "delete"](x.id));
-  return d;
+  if (can) d.append(naming(x));
+  const more = el("button", { type: "button", class: "quiet open", "aria-label": `${can ? "Stores, name and remove" : "Stores"}: ${x.name}` });
+  const show = (on) => { d.hidden = !on; more.setAttribute("aria-expanded", String(on)); S.compare[on ? "add" : "delete"](x.id); };
+  show(S.compare.has(x.id));
+  more.addEventListener("click", () => show(d.hidden));
+  return [more, d];
+}
+
+/** Another name for an item keeps its price and its stores. */
+function naming(x) {
+  const name = el("input", { autocomplete: "off", maxlength: "80", enterkeyhint: "done", "data-was": x.name });
+  name.value = x.name;
+  name.addEventListener("change", () => {
+    const text = name.value.trim();
+    if (!text || text === x.name) { name.value = x.name; return; }
+    name.dataset.was = name.value;
+    change([{ ...x, name: text }], `${x.name} is now ${text}.`);
+  });
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") name.blur(); if (e.key === "Escape") { name.value = x.name; name.blur(); } });
+  const gone = el("button", { type: "button", class: "quiet drop", "aria-label": `Remove ${x.name}`, text: "Remove from the list" });
+  gone.addEventListener("click", () => remove([x], `${x.name} is off the list.`));
+  return el("div", { class: "naming" }, el("label", {}, "Name", name), gone);
 }
 
 /** Names in one phrase. The words they all begin with are said once, so a brand is not repeated. */
@@ -190,8 +214,9 @@ function packs(open, can) {
 function row(x, can) {
   const box = el("input", { type: "checkbox", ...(x.done ? { checked: "" } : {}), ...(can ? {} : { disabled: "" }) });
   box.addEventListener("change", () => change([{ ...x, done: box.checked }], ""));
-  const name = el("label", {}, box, el("span", { text: x.name }));
-  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can ? off(x) : null, compare(x, can));
+  const low = x.done ? "" : best(x);
+  const name = el("label", {}, box, el("span", {}, el("span", { text: x.name }), low ? el("span", { class: "tag", text: low }) : null));
+  if (!can || S.hide || x.done) return el("li", { class: x.done ? "got" : "" }, name, el("span", { class: "num", text: x.cents ? exact(x.cents) : "" }), can && x.done ? off(x) : null, ...compare(x, can));
   const was = x.cents ? (x.cents / 100).toFixed(2) : "";
   const cost = el("input", { inputmode: "decimal", autocomplete: "off", placeholder: "$", "aria-label": `Price of ${x.name}`, "data-was": was });
   cost.value = was;
@@ -202,7 +227,7 @@ function row(x, can) {
     change([{ ...x, cents: cents || null }], "");
   });
   cost.addEventListener("keydown", (e) => { if (e.key === "Enter") cost.blur(); if (e.key === "Escape") { cost.value = was; cost.blur(); } });
-  return el("li", {}, name, cost, off(x), compare(x, can));
+  return el("li", {}, name, cost, ...compare(x, can));
 }
 
 function off(x) {

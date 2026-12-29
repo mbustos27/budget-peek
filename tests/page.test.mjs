@@ -452,8 +452,8 @@ test("an item's stores are lowest per ounce first, or lowest price when a size i
   assert.match(show(offer("Small", 449, 18), offer("Big", 699, 38)), /Lowest: Big, \$0\.18 per fl ozBigLowestseen Dec 19\$6\.99\$0\.18 per fl ozUseSmallseen/);
   assert.match(show(offer("Big", 699, 38), offer("Small", 449, null)), /Lowest: Small, \$4\.49Small/, "no size, so no price per ounce to compare");
   assert.match(show(offer("Big", 699, 38), offer("Small", 449, 1, "lb")), /Lowest: Small, \$4\.49Small/, "different units");
-  assert.match(show(offer("Bulk", 199, 100)), /^Soap×Bulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUseStorePriceSize, optionalAdd price$/);
-  assert.equal(show(), "Soap×Add a store's priceStorePriceSize, optionalAdd price");
+  assert.match(show(offer("Bulk", 199, 100)), /^SoapBulk, \$1\.99Bulkseen Dec 19\$1\.99\$0\.020 per fl ozUseStorePriceSize, optionalAdd priceNameRemove from the list$/);
+  assert.equal(show(), "SoapStorePriceSize, optionalAdd priceNameRemove from the list");
 });
 
 test("a price typed at a store is compared at once, takes the place of an unconfirmed one there, and comes off again", async () => {
