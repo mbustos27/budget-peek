@@ -10,7 +10,7 @@ function thisWeek(b) {
 
 /** Counts to the new number. The first one, and a hidden one, are just shown. */
 function roll(to) {
-  const from = S.number, show = (c) => { $("left").textContent = c < 0 ? F0.format(Math.ceil(-c / 100)) : floor(c); };
+  const from = S.number, show = (c) => { $("left").textContent = c < 0 ? F0.format(Math.max(1, Math.floor(-c / 100))) : floor(c); };
   S.number = to;
   cancelAnimationFrame(S.frame);
   if (from === null || from === to || S.hide || !moving()) return show(to);
